@@ -1,1 +1,2 @@
 # jz-magic
+test
