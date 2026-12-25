@@ -12,6 +12,7 @@
 
 import { ZONES, pointInRect, pointInCircle } from './a4Layout.js';
 import { STAGES, getRecipe } from './data.js';
+import { PVZ_CHARACTERS } from './vsBattles.js';
 import { renderStickerSVG } from './stickers.js';
 import { audio } from './audio.js';
 
@@ -20,6 +21,7 @@ export class ArenaMode {
     this.app = app;
     this.phase = 'weave'; // 'weave' | 'timing' | 'enemy_delay' | 'defend' | 'ended'
     this.stageIdx = 0;
+    this.pvzChallenger = null;
     this.turn = 1;
     this.selectedOrbs = [];
     this.timers = [];
@@ -41,12 +43,27 @@ export class ArenaMode {
   }
 
   get stage() {
+    if (this.pvzChallenger) {
+      const z = this.pvzChallenger;
+      return {
+        id: z.id,
+        stageNum: 'PvZ',
+        ...z.arenaDuel,
+        zh: z.zh,
+        en: z.en,
+        isPvzBonus: true,
+      };
+    }
     return STAGES[this.stageIdx];
   }
 
-  startStage(idx = 0) {
+  startStage(idx = 0, pvzZombieId = null) {
     this.clearTimers();
     this.stageIdx = Math.max(0, Math.min(STAGES.length - 1, idx));
+    this.pvzChallenger = pvzZombieId
+      ? PVZ_CHARACTERS.find((c) => c.id === pvzZombieId && c.faction === 'zombie') || null
+      : null;
+
     const st = this.stage;
     const isCozy = this.app.difficulty === 'cozy';
     const lang = this.app.lang;
@@ -57,10 +74,46 @@ export class ArenaMode {
 
     const enemyMaxHp = isCozy ? Math.round(st.maxHp * 0.84) : st.maxHp;
 
+    const ladderStickers = ZONES.stickerLadder.slots.map((slot, i) => ({
+      ...slot,
+      source: 'ladder',
+      faction: 'monster',
+      homeX: slot.x,
+      homeY: slot.y,
+      mood: this.app.save.cleared.includes(slot.id) ? 'befriended' : 'battle',
+      scale: 1,
+      rot: 0,
+      isActiveOpponent: !this.pvzChallenger && slot.stageIdx === this.stageIdx,
+      allyReady: false,
+      allyCost: 20,
+      zOrder: !this.pvzChallenger && slot.stageIdx === this.stageIdx ? 20 : i,
+    }));
+
+    const pvzStickers = ZONES.pvzLawn.slots.map((slot, i) => {
+      const meta = PVZ_CHARACTERS.find((c) => c.id === slot.id);
+      const isActive = !!(this.pvzChallenger && this.pvzChallenger.id === slot.id);
+      return {
+        ...slot,
+        source: 'pvz',
+        homeX: slot.x,
+        homeY: slot.y,
+        mood: slot.faction === 'plant' ? 'happy' : 'battle',
+        scale: 1,
+        rot: 0,
+        isActiveOpponent: isActive,
+        allyReady: false,
+        allyCost: meta && meta.allyCost ? meta.allyCost : 15,
+        pvzDuelReady: slot.faction === 'zombie' && !isActive,
+        zOrder: isActive ? 25 : 6 + i,
+      };
+    });
+
     this.state = {
       mode: 'arena',
+      lang,
       pointer: { x: 700, y: 500 },
       activeStageIdx: this.stageIdx,
+      pvzChallenger: !!this.pvzChallenger,
       screenShake: 0,
       flagWind: 0.4,
       catapultPull: 0,
@@ -118,17 +171,7 @@ export class ArenaMode {
       osloQuadDeflect: [0, 0, 0, 0],
       osloQuadDoodles: [null, null, null, null],
 
-      stickers: ZONES.stickerLadder.slots.map((slot, idx) => ({
-        ...slot,
-        homeX: slot.x,
-        homeY: slot.y,
-        mood: this.app.save.cleared.includes(slot.id) ? 'befriended' : 'battle',
-        scale: 1,
-        rot: 0,
-        isActiveOpponent: slot.stageIdx === this.stageIdx,
-        allyReady: false,
-        zOrder: slot.stageIdx === this.stageIdx ? 20 : idx,
-      })),
+      stickers: [...ladderStickers, ...pvzStickers],
 
       playerSpell: null,
       enemyProjectiles: [],
@@ -137,7 +180,7 @@ export class ArenaMode {
       particles: [],
       floaters: [],
       speechBubble: {
-        x: 980,
+        x: 920,
         y: 410,
         text: st[lang].intro,
         life: 3.8,
@@ -152,17 +195,24 @@ export class ArenaMode {
 
   _positionActiveSticker() {
     for (const s of this.state.stickers) {
-      s.isActiveOpponent = s.stageIdx === this.stageIdx;
+      s.isActiveOpponent = this.pvzChallenger
+        ? s.id === this.pvzChallenger.id
+        : (s.source === 'ladder' && s.stageIdx === this.stageIdx);
       if (s.isActiveOpponent) {
-        // Active challenger steps slightly forward toward the center arena with crisp presence!
-        s.x = s.homeX - 58;
-        s.y = Math.max(545, Math.min(820, s.homeY));
-        s.scale = 1.38;
+        if (s.source === 'pvz') {
+          s.x = 964;
+          s.y = 640;
+          s.scale = 1.5;
+        } else {
+          s.x = s.homeX - 58;
+          s.y = Math.max(545, Math.min(820, s.homeY));
+          s.scale = 1.38;
+        }
         s.zOrder = 25;
       } else {
         s.x = s.homeX;
         s.y = s.homeY;
-        s.scale = 0.96;
+        s.scale = s.source === 'pvz' ? 0.96 : 0.96;
         s.zOrder = s.stageIdx;
       }
     }
@@ -178,6 +228,8 @@ export class ArenaMode {
   _syncVisualState() {
     const st = this.state;
     const lang = this.app.lang;
+    st.lang = lang;
+    st.pvzChallenger = !!this.pvzChallenger;
     st.enemyName = this.stage[lang].name;
     st.canAimRedGrid = this.phase === 'weave' && this.selectedOrbs.length === 2;
 
@@ -202,14 +254,25 @@ export class ArenaMode {
       r.locked = i > 0 && !this.app.save.cleared.includes(STAGES[i - 1].id);
     });
 
-    // Update Ally Sticker readiness right on the ladder!
-    const canSummon = this.phase === 'weave' && st.sparks >= 20;
+    // Update Ally Sticker readiness (Ladder Befriended Allies + PvZ Plants) & PvZ Zombie Challenges!
     for (const s of st.stickers) {
-      const cleared = this.app.save.cleared.includes(s.id);
-      if (!s.isActiveOpponent) {
-        s.mood = cleared ? 'befriended' : 'battle';
+      if (s.source === 'pvz') {
+        if (s.faction === 'plant') {
+          s.mood = 'happy';
+          s.allyReady = this.phase === 'weave' && st.sparks >= (s.allyCost || 15);
+          s.pvzDuelReady = false;
+        } else {
+          s.allyReady = false;
+          s.pvzDuelReady = this.phase === 'weave' && !s.isActiveOpponent;
+        }
+      } else {
+        const cleared = this.app.save.cleared.includes(s.id);
+        if (!s.isActiveOpponent) {
+          s.mood = cleared ? 'befriended' : 'battle';
+        }
+        s.allyReady = this.phase === 'weave' && st.sparks >= 20 && cleared && !s.isActiveOpponent;
+        s.pvzDuelReady = false;
       }
-      s.allyReady = canSummon && cleared && !s.isActiveOpponent;
     }
   }
 
@@ -231,9 +294,13 @@ export class ArenaMode {
           ? '★ 脚下红星核心已充能！点击中央红色米字星旗释放极光星爆！'
           : '★ RED STAR CORE READY! Tap the Red Star Flag below OSLO for STARBURST!';
       } else if (this.selectedOrbs.length === 0) {
+        const lang = this.app.lang;
+        const prefix = this.pvzChallenger
+          ? (zh ? `🌿 PvZ 特别战 · ${this.stage[lang].name}` : `🌿 PvZ Bonus · ${this.stage[lang].name}`)
+          : (zh ? `第 ${this.stage.stageNum} 战` : `Duel ${this.stage.stageNum}`);
         txt.textContent = zh
-          ? `第 ${this.stage.stageNum} 战 · 点选左上 2 颗彩球炼金，再点右侧红格 1-4 发射！（可点右上 OSLO 换关）`
-          : `Duel ${this.stage.stageNum} · Tap 2 colored orbs (top-left), then tap Red 1-4 (right) to cast!`;
+          ? `${prefix} · 选 2 颗彩球炼金，再点红格 1-4 发射！（右侧植物可召唤助战）`
+          : `${prefix} · Tap 2 orbs, then tap Red 1-4 to cast! (Tap Plants to summon allies!)`;
       } else if (this.selectedOrbs.length === 1) {
         txt.textContent = zh ? '再选第 2 颗彩球组合魔法！' : 'Pick 1 more colored orb to weave a spell!';
       } else {
@@ -324,11 +391,11 @@ export class ArenaMode {
     // 4. Top-Right 6 OSLO VS Rows -> Instant Stage Switching on the A4 Paper!
     for (let i = 0; i < ZONES.osloRows.length; i++) {
       const r = ZONES.osloRows[i];
-      if (pt.x >= r.osloX - 30 && pt.x <= r.endX + 40 && Math.abs(pt.y - r.y) <= 26) {
-        if (!st.osloRows[i].locked && i !== this.stageIdx) {
+      if (pt.x >= r.osloX - 30 && pt.x <= r.endX + 30 && Math.abs(pt.y - r.y) <= 26) {
+        if (!st.osloRows[i].locked && (i !== this.stageIdx || this.pvzChallenger)) {
           audio.playPageFlip();
           this.app.closeSheetModal();
-          this.startStage(i);
+          this.startStage(i, null);
           return;
         }
       }
@@ -372,10 +439,17 @@ export class ArenaMode {
       }
     }
 
-    // 8. Befriended Ally Stickers on the Black Ladder -> Tap to Summon (20 Sparks)!
+    // 8. Befriended Ladder Allies + PvZ Plant Allies (tap to summon!) & PvZ Zombies (tap to duel!)
     for (const s of st.stickers) {
       if (s.allyReady && pointInCircle(pt.x, pt.y, s.x, s.y, s.r + 12)) {
         this._summonAlly(s.id);
+        return;
+      }
+      if (s.pvzDuelReady && pointInCircle(pt.x, pt.y, s.x, s.y, s.r + 10)) {
+        audio.playVsStart();
+        audio.playMonsterVoice(s.id);
+        this.app.closeSheetModal();
+        this.startStage(this.stageIdx, s.id);
         return;
       }
     }
@@ -534,22 +608,30 @@ export class ArenaMode {
 
   _summonAlly(allyId) {
     const st = this.state;
-    const ally = STAGES.find((s) => s.id === allyId);
-    if (!ally || st.sparks < 20) return;
+    const stageAlly = STAGES.find((s) => s.id === allyId);
+    const pvzAlly = PVZ_CHARACTERS.find((c) => c.id === allyId && c.faction === 'plant');
+    const ally = stageAlly || pvzAlly;
+    const cost = pvzAlly ? (pvzAlly.allyCost || 15) : 20;
+    if (!ally || st.sparks < cost) return;
     const lang = this.app.lang;
     const fx = ally.allyEffect;
+    const burstColor = stageAlly ? ally.projColor : ally.color;
 
-    st.sparks -= 20;
+    st.sparks -= cost;
     st.allyBurst = { id: ally.id, t: 0, duration: 1.15 };
-    st.screenShake = 0.28;
+    st.screenShake = ally.id === 'cherry_bomb' ? 0.5 : 0.28;
     st.speechBubble = { x: 860, y: 420, text: ally[lang].allyQuote, life: 2.6 };
-    audio.playStickerSlap();
-    audio.playMonsterVoice(ally.id);
-    this._spawnBurst(860, 560, ally.projColor, 26);
+    if (ally.id === 'cherry_bomb') audio.playCherryBoom();
+    else if (ally.id === 'snow_pea') audio.playIceFreeze();
+    else {
+      audio.playStickerSlap();
+      audio.playMonsterVoice(ally.id);
+    }
+    this._spawnBurst(860, 560, burstColor, ally.id === 'cherry_bomb' ? 36 : 26);
 
     if (fx.damage) {
       st.enemyHp = Math.max(0, st.enemyHp - fx.damage);
-      this._addFloater(980, 560, `-${fx.damage}`, ally.projColor, 1.3);
+      this._addFloater(980, 560, `-${fx.damage}`, burstColor, 1.3);
       this._hurtActiveSticker();
     }
     if (fx.heal) {
@@ -703,7 +785,7 @@ export class ArenaMode {
     audio.playVictory();
     this._spawnConfetti(840, 480, 55);
 
-    const isNew = this.app.markStageCleared(this.stage.id);
+    const isNew = this.pvzChallenger ? false : this.app.markStageCleared(this.stage.id);
     this._syncVisualState();
 
     this._schedule(() => this._showVictorySheet(isNew), 750);
@@ -726,7 +808,7 @@ export class ArenaMode {
       document.getElementById('m-retry').addEventListener('click', () => {
         audio.playPageFlip();
         this.app.closeSheetModal();
-        this.startStage(this.stageIdx);
+        this.startStage(this.stageIdx, this.pvzChallenger ? this.pvzChallenger.id : null);
       });
     }, 550);
   }
@@ -734,6 +816,30 @@ export class ArenaMode {
   _showVictorySheet(isNew) {
     const lang = this.app.lang;
     const zh = lang === 'zh';
+
+    if (this.pvzChallenger) {
+      const z = this.pvzChallenger;
+      this.app.showSheetModal(`
+        <div class="modal-sticker-hero">${renderStickerSVG(z.id, 'befriended')}</div>
+        <h2 class="modal-title">🎉 ${z[lang].name} ${zh ? '甘拜下风！' : 'Defeated!'}</h2>
+        <p class="modal-body">${z[lang].win}</p>
+        <div class="modal-actions">
+          <button id="m-back-stage" class="sketch-btn btn-primary" type="button">${zh ? '回到 OSLO 主线对战' : 'Back to OSLO Campaign'}</button>
+          <button id="m-go-pokpok" class="sketch-btn" type="button">🧸 ${zh ? '去 Pok Pok VS 栏乱斗' : 'Play VS Bar in Pok Pok'}</button>
+        </div>
+      `);
+      document.getElementById('m-back-stage').addEventListener('click', () => {
+        audio.playPageFlip();
+        this.app.closeSheetModal();
+        this.startStage(this.stageIdx, null);
+      });
+      document.getElementById('m-go-pokpok').addEventListener('click', () => {
+        this.app.closeSheetModal();
+        this.app.setMode('pokpok');
+      });
+      return;
+    }
+
     const isFinal = this.stageIdx === STAGES.length - 1;
 
     if (isFinal) {

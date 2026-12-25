@@ -46,15 +46,54 @@ export const ZONES = {
     grid: { x: 346, y: 356, w: 226, h: 52, rows: 3, cols: 9 },
   },
 
-  // Top-Right: Pink Wavy Ribbon + 6 Stacked "OSLO VS ○/◇" Rows
+  // Top-Right: Pink Wavy Ribbon + 6 Stacked "OSLO VS ○/◇" Rows (tightened cleanly to match photo & leave upper-right corner for PvZ Lawn!)
   osloRows: [
-    { idx: 0, stageId: 'armored_knight', y: 92,  osloX: 705, lineX1: 892, lineX2: 1142, endX: 1180, symbol: '○', doubleVS: true },
-    { idx: 1, stageId: 'magos',          y: 152, osloX: 722, lineX1: 908, lineX2: 1160, endX: 1198, symbol: '◇', doubleVS: true },
-    { idx: 2, stageId: 'cerek',          y: 212, osloX: 742, lineX1: 926, lineX2: 1175, endX: 1212, symbol: '○', doubleVS: false },
-    { idx: 3, stageId: 'colossan',       y: 272, osloX: 762, lineX1: 944, lineX2: 1192, endX: 1228, symbol: '○', doubleVS: false },
-    { idx: 4, stageId: 'noctissa',       y: 332, osloX: 782, lineX1: 960, lineX2: 1205, endX: 1242, symbol: '○', doubleVS: false },
-    { idx: 5, stageId: 'grimlord',       y: 392, osloX: 800, lineX1: 976, lineX2: 1218, endX: 1255, symbol: '○', doubleVS: false },
+    { idx: 0, stageId: 'armored_knight', y: 92,  osloX: 646, lineX1: 810, lineX2: 1046, endX: 1086, symbol: '○', doubleVS: true },
+    { idx: 1, stageId: 'magos',          y: 152, osloX: 658, lineX1: 822, lineX2: 1058, endX: 1098, symbol: '◇', doubleVS: true },
+    { idx: 2, stageId: 'cerek',          y: 212, osloX: 670, lineX1: 834, lineX2: 1068, endX: 1108, symbol: '○', doubleVS: false },
+    { idx: 3, stageId: 'colossan',       y: 272, osloX: 682, lineX1: 846, lineX2: 1078, endX: 1118, symbol: '○', doubleVS: false },
+    { idx: 4, stageId: 'noctissa',       y: 332, osloX: 694, lineX1: 858, lineX2: 1088, endX: 1128, symbol: '○', doubleVS: false },
+    { idx: 5, stageId: 'grimlord',       y: 392, osloX: 706, lineX1: 870, lineX2: 1098, endX: 1138, symbol: '○', doubleVS: false },
   ],
+
+  // Interactive VS Duel Stage overlaid magnetically onto the Top-Right VS Bar (Pok Pok Mode!)
+  vsArena: {
+    bounds: { x: 626, y: 46, w: 534, h: 382 },
+    leftSlot: { x: 754, y: 240, r: 54 },
+    rightSlot: { x: 1034, y: 240, r: 54 },
+    center: { x: 894, y: 240 },
+    banner: { x: 894, y: 94 },
+    // Compact hand-drawn action pills at the bottom of the VS stage
+    btnReplay: { x: 744, y: 368, w: 94, h: 36 },
+    btnRandom: { x: 848, y: 368, w: 102, h: 36 },
+    btnClear:  { x: 960, y: 368, w: 84, h: 36 },
+    // Quick idle "🎲 随机VS" trigger chip at top-right of the VS bar
+    idleRandomBtn: { x: 816, y: 30, w: 162, h: 32 },
+    // Quick "OSLO 参战" pill inside an empty slot when 1 fighter is seated
+    osloJoinBtnW: 114,
+    osloJoinBtnH: 30,
+  },
+
+  // Far Upper-Right Blank Corner: Hand-Drawn Checkered PvZ Green Lawn Card (4 Plants + 4 Zombies!)
+  pvzLawn: {
+    x: 1176,
+    y: 34,
+    w: 208,
+    h: 416,
+    headerH: 32,
+    slots: [
+      // Left Column: Plants 🌱
+      { id: 'peashooter',   faction: 'plant',  stageIdx: 6,  x: 1228, y: 108, r: 37 },
+      { id: 'sunflower',    faction: 'plant',  stageIdx: 7,  x: 1228, y: 198, r: 37 },
+      { id: 'snow_pea',     faction: 'plant',  stageIdx: 8,  x: 1228, y: 288, r: 37 },
+      { id: 'cherry_bomb',  faction: 'plant',  stageIdx: 9,  x: 1228, y: 378, r: 37 },
+      // Right Column: Zombies 🧟
+      { id: 'conehead',     faction: 'zombie', stageIdx: 10, x: 1332, y: 108, r: 37 },
+      { id: 'buckethead',   faction: 'zombie', stageIdx: 11, x: 1332, y: 198, r: 37 },
+      { id: 'disco_zombie', faction: 'zombie', stageIdx: 12, x: 1332, y: 288, r: 37 },
+      { id: 'gargantuar',   faction: 'zombie', stageIdx: 13, x: 1332, y: 378, r: 37 },
+    ],
+  },
 
   // Bottom-Left Playground: Star-Gate, Winding Black Road, 6x, 10/0, 6/0, Crowned Ink-Blot
   starGate: { x: 76, y: 812, w: 106, h: 98, cx: 129, cy: 861 },

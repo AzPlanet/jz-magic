@@ -402,6 +402,421 @@ export function renderStickerSVG(id, mood = 'battle') {
         mood
       );
 
+    case 'peashooter':
+      return stickerFrame(
+        id,
+        'PEASHOOTER',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="38%" r="72%">
+            <stop offset="0%" stop-color="#D8F8A6"/>
+            <stop offset="60%" stop-color="#69C44B"/>
+            <stop offset="100%" stop-color="#2D782A"/>
+          </radialGradient>
+          <radialGradient id="${p}_pea" cx="38%" cy="32%" r="65%">
+            <stop offset="0%" stop-color="#C6FF7A"/>
+            <stop offset="55%" stop-color="#6DD432"/>
+            <stop offset="100%" stop-color="#358C1F"/>
+          </radialGradient>
+        `,
+        (p, m) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <!-- Checkered sunny lawn hills -->
+          <path d="M12 104 Q56 92 98 104 T150 102 L150 150 L12 150 Z" fill="#46A832" stroke="#1F1D24" stroke-width="2.4"/>
+          <!-- Leafy base & curved stem -->
+          <path d="M40 116 Q56 96 76 112 Q60 124 40 116 Z" fill="#49B532" stroke="#1F1D24" stroke-width="2.8"/>
+          <path d="M108 116 Q92 96 74 112 Q90 124 108 116 Z" fill="#49B532" stroke="#1F1D24" stroke-width="2.8"/>
+          <path d="M74 114 Q66 94 74 74" fill="none" stroke="#3F9E28" stroke-width="11" stroke-linecap="round"/>
+          <path d="M74 114 Q66 94 74 74" fill="none" stroke="#1F1D24" stroke-width="2.6" stroke-linecap="round"/>
+          <!-- Back head leaf sprout -->
+          <path d="M52 54 Q30 44 26 58 Q40 68 54 62 Z" fill="#4DB834" stroke="#1F1D24" stroke-width="3"/>
+          <!-- Main round green head -->
+          <ellipse cx="74" cy="56" rx="25" ry="23" fill="url(#${p}_pea)" stroke="#1F1D24" stroke-width="3.2"/>
+          <!-- Iconic trumpet pea snout -->
+          <path d="M88 46 Q108 44 118 39 L120 71 Q108 66 88 66 Z" fill="url(#${p}_pea)" stroke="#1F1D24" stroke-width="3.2" stroke-linejoin="round"/>
+          <ellipse cx="118" cy="55" rx="7" ry="15" fill="#1E5214" stroke="#1F1D24" stroke-width="3"/>
+          <!-- Flying shiny green pea when battling! -->
+          ${m === 'battle' ? `<circle cx="134" cy="55" r="9.5" fill="#9CFF57" stroke="#1F1D24" stroke-width="2.6"/><circle cx="131" cy="52" r="3" fill="#FFFFFF"/>` : ''}
+          <!-- Cute expressive eyes -->
+          ${m === 'befriended' || m === 'happy'
+            ? `<path d="M64 52 Q70 45 76 52" fill="none" stroke="#1F1D24" stroke-width="3.2" stroke-linecap="round"/>
+               <circle cx="62" cy="59" r="3.8" fill="#FF92B4" opacity="0.85"/>`
+            : `<ellipse cx="73" cy="51" rx="6" ry="7.2" fill="#1F1D24"/>
+               <circle cx="75" cy="48" r="2.4" fill="#FFFFFF"/>
+               <path d="M64 42 L80 46" stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round"/>`
+          }
+        `,
+        '',
+        mood
+      );
+
+    case 'sunflower':
+      return stickerFrame(
+        id,
+        'SUNFLOWER',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="40%" r="72%">
+            <stop offset="0%" stop-color="#FFFBE0"/>
+            <stop offset="55%" stop-color="#87DCFF"/>
+            <stop offset="100%" stop-color="#3595D6"/>
+          </radialGradient>
+          <radialGradient id="${p}_face" cx="42%" cy="36%" r="65%">
+            <stop offset="0%" stop-color="#D68C3B"/>
+            <stop offset="100%" stop-color="#8A4B16"/>
+          </radialGradient>
+        `,
+        (p, m) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <!-- Sun rays & meadow -->
+          <circle cx="80" cy="60" r="50" fill="#FFF3A1" opacity="0.45"/>
+          <path d="M12 108 Q60 96 104 108 T150 105 L150 150 L12 150 Z" fill="#52B53D" stroke="#1F1D24" stroke-width="2.4"/>
+          <!-- Stem & joyful leaves -->
+          <path d="M80 88 Q82 104 80 120" fill="none" stroke="#42A62E" stroke-width="10" stroke-linecap="round"/>
+          <path d="M80 88 Q82 104 80 120" fill="none" stroke="#1F1D24" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M48 112 Q64 96 80 112 Q64 122 48 112 Z" fill="#55BF3D" stroke="#1F1D24" stroke-width="2.6"/>
+          <path d="M112 112 Q96 96 80 112 Q96 122 112 112 Z" fill="#55BF3D" stroke="#1F1D24" stroke-width="2.6"/>
+          <!-- Golden petals ring -->
+          <g fill="#FFD43B" stroke="#1F1D24" stroke-width="2.6">
+            <ellipse cx="80" cy="24" rx="9" ry="15"/>
+            <ellipse cx="80" cy="96" rx="9" ry="15"/>
+            <ellipse cx="44" cy="60" rx="15" ry="9"/>
+            <ellipse cx="116" cy="60" rx="15" ry="9"/>
+            <ellipse cx="54" cy="34" rx="10" ry="14" transform="rotate(-45 54 34)"/>
+            <ellipse cx="106" cy="34" rx="10" ry="14" transform="rotate(45 106 34)"/>
+            <ellipse cx="54" cy="86" rx="10" ry="14" transform="rotate(45 54 86)"/>
+            <ellipse cx="106" cy="86" rx="10" ry="14" transform="rotate(-45 106 86)"/>
+          </g>
+          <!-- Warm smiling sunflower face -->
+          <circle cx="80" cy="60" r="24" fill="url(#${p}_face)" stroke="#1F1D24" stroke-width="3.2"/>
+          <circle cx="66" cy="65" r="4" fill="#FF94B2" opacity="0.8"/>
+          <circle cx="94" cy="65" r="4" fill="#FF94B2" opacity="0.8"/>
+          ${m === 'hurt'
+            ? `<path d="M68 55 L75 59 L68 63 M92 55 L85 59 L92 63" fill="none" stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round"/>
+               <circle cx="80" cy="70" r="4.5" fill="#1F1D24"/>`
+            : `<circle cx="71" cy="56" r="4.2" fill="#1F1D24"/>
+               <circle cx="89" cy="56" r="4.2" fill="#1F1D24"/>
+               <circle cx="72.5" cy="54.5" r="1.7" fill="#FFFFFF"/>
+               <circle cx="90.5" cy="54.5" r="1.7" fill="#FFFFFF"/>
+               <path d="M69 66 Q80 76 91 66" fill="none" stroke="#1F1D24" stroke-width="3.2" stroke-linecap="round"/>`
+          }
+        `,
+        '',
+        mood
+      );
+
+    case 'snow_pea':
+      return stickerFrame(
+        id,
+        'SNOW PEA',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="38%" r="72%">
+            <stop offset="0%" stop-color="#E6FAFF"/>
+            <stop offset="58%" stop-color="#4EBDF0"/>
+            <stop offset="100%" stop-color="#175996"/>
+          </radialGradient>
+          <radialGradient id="${p}_icepea" cx="38%" cy="32%" r="65%">
+            <stop offset="0%" stop-color="#D8F8FF"/>
+            <stop offset="55%" stop-color="#60CEFA"/>
+            <stop offset="100%" stop-color="#1D7CC2"/>
+          </radialGradient>
+        `,
+        (p, m) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <!-- Snowflakes -->
+          <circle cx="34" cy="34" r="3" fill="#FFFFFF" opacity="0.9"/>
+          <circle cx="122" cy="34" r="2.6" fill="#FFFFFF" opacity="0.85"/>
+          <circle cx="42" cy="86" r="2.4" fill="#FFFFFF" opacity="0.8"/>
+          <path d="M12 106 Q54 94 100 106 T150 104 L150 150 L12 150 Z" fill="#C7F1FF" stroke="#1F1D24" stroke-width="2.4"/>
+          <!-- Frosted stem & leaves -->
+          <path d="M40 116 Q56 96 76 112 Q60 124 40 116 Z" fill="#46B87A" stroke="#1F1D24" stroke-width="2.6"/>
+          <path d="M108 116 Q92 96 74 112 Q90 124 108 116 Z" fill="#46B87A" stroke="#1F1D24" stroke-width="2.6"/>
+          <path d="M74 114 Q66 94 74 74" fill="none" stroke="#39A36B" stroke-width="10" stroke-linecap="round"/>
+          <!-- Iconic ice crystals behind head! -->
+          <polygon points="56,42 30,28 46,52" fill="#B8F2FF" stroke="#1F1D24" stroke-width="2.6" stroke-linejoin="round"/>
+          <polygon points="50,54 22,52 44,64" fill="#8AE4FF" stroke="#1F1D24" stroke-width="2.6" stroke-linejoin="round"/>
+          <polygon points="54,64 30,76 52,72" fill="#B8F2FF" stroke="#1F1D24" stroke-width="2.6" stroke-linejoin="round"/>
+          <!-- Icy blue head & snout -->
+          <ellipse cx="75" cy="56" rx="24" ry="22" fill="url(#${p}_icepea)" stroke="#1F1D24" stroke-width="3.2"/>
+          <path d="M88 46 Q108 44 118 39 L120 71 Q108 66 88 66 Z" fill="url(#${p}_icepea)" stroke="#1F1D24" stroke-width="3.2" stroke-linejoin="round"/>
+          <ellipse cx="118" cy="55" rx="7" ry="15" fill="#134C7A" stroke="#1F1D24" stroke-width="3"/>
+          <!-- Frozen pea orb -->
+          <circle cx="134" cy="55" r="9" fill="#B8F5FF" stroke="#1F1D24" stroke-width="2.4"/>
+          <circle cx="131" cy="52" r="2.8" fill="#FFFFFF"/>
+          ${m === 'befriended' || m === 'happy'
+            ? `<path d="M66 52 Q72 45 78 52" fill="none" stroke="#1F1D24" stroke-width="3" stroke-linecap="round"/>`
+            : `<ellipse cx="74" cy="51" rx="5.8" ry="6.8" fill="#1F1D24"/>
+               <circle cx="76" cy="48.5" r="2.3" fill="#E6FAFF"/>
+               <path d="M65 42 L82 46" stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round"/>`
+          }
+        `,
+        '',
+        mood
+      );
+
+    case 'cherry_bomb':
+      return stickerFrame(
+        id,
+        'CHERRY BOMB',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="45%" r="72%">
+            <stop offset="0%" stop-color="#FFF078"/>
+            <stop offset="52%" stop-color="#FF7F32"/>
+            <stop offset="100%" stop-color="#B01C26"/>
+          </radialGradient>
+          <radialGradient id="${p}_ch" cx="35%" cy="30%" r="65%">
+            <stop offset="0%" stop-color="#FF6B6B"/>
+            <stop offset="55%" stop-color="#D91E2A"/>
+            <stop offset="100%" stop-color="#7D0C14"/>
+          </radialGradient>
+        `,
+        (p, m) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <!-- Comic burst lines behind cherries -->
+          <polygon points="80,14 90,46 122,26 104,58 142,64 106,80 132,112 94,96 80,132 66,96 28,112 54,80 18,64 56,58 38,26 70,46" fill="#FFE066" opacity="0.5"/>
+          <!-- Joined green stems & top spark -->
+          <path d="M56 72 Q66 36 82 32 Q94 42 104 72" fill="none" stroke="#42A62E" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M56 72 Q66 36 82 32 Q94 42 104 72" fill="none" stroke="#1F1D24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M82 32 Q96 24 104 34 Q92 40 82 32 Z" fill="#52C43A" stroke="#1F1D24" stroke-width="2.4"/>
+          <!-- Glowing fuse spark -->
+          <polygon points="82,16 86,26 96,26 88,32 91,42 82,36 73,42 76,32 68,26 78,26" fill="#FFF36B" stroke="#1F1D24" stroke-width="1.8"/>
+          <!-- Left plump cherry -->
+          <circle cx="56" cy="86" r="26" fill="url(#${p}_ch)" stroke="#1F1D24" stroke-width="3.2"/>
+          <ellipse cx="46" cy="74" rx="7" ry="4.5" transform="rotate(-35 46 74)" fill="#FFA8A8" opacity="0.7"/>
+          <!-- Right plump cherry -->
+          <circle cx="104" cy="88" r="24" fill="url(#${p}_ch)" stroke="#1F1D24" stroke-width="3.2"/>
+          <ellipse cx="95" cy="76" rx="6.5" ry="4" transform="rotate(-35 95 76)" fill="#FFA8A8" opacity="0.7"/>
+          <!-- Cheeky fierce twin faces -->
+          ${m === 'befriended' || m === 'happy'
+            ? `<path d="M46 84 Q51 78 56 84 M58 84 Q63 78 68 84" fill="none" stroke="#1F1D24" stroke-width="2.6" stroke-linecap="round"/>
+               <path d="M48 95 Q57 102 66 95" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>
+               <path d="M94 86 Q99 80 104 86 M106 86 Q111 80 116 86" fill="none" stroke="#1F1D24" stroke-width="2.6" stroke-linecap="round"/>
+               <path d="M96 96 Q104 102 112 96" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"/>`
+            : `<path d="M44 77 L56 82 L68 77" fill="none" stroke="#1F1D24" stroke-width="3" stroke-linecap="round"/>
+               <circle cx="50" cy="85" r="3.4" fill="#1F1D24"/><circle cx="62" cy="85" r="3.4" fill="#1F1D24"/>
+               <path d="M46 95 Q56 102 66 95 Z" fill="#FFFFFF" stroke="#1F1D24" stroke-width="2"/>
+               <path d="M92 79 L104 84 L115 79" fill="none" stroke="#1F1D24" stroke-width="3" stroke-linecap="round"/>
+               <circle cx="98" cy="87" r="3.2" fill="#1F1D24"/><circle cx="110" cy="87" r="3.2" fill="#1F1D24"/>
+               <path d="M95 96 Q104 102 113 96 Z" fill="#FFFFFF" stroke="#1F1D24" stroke-width="2"/>`
+          }
+        `,
+        '',
+        mood
+      );
+
+    case 'conehead':
+      return stickerFrame(
+        id,
+        'CONEHEAD',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="40%" r="72%">
+            <stop offset="0%" stop-color="#D4C4F5"/>
+            <stop offset="60%" stop-color="#7E66B8"/>
+            <stop offset="100%" stop-color="#3B2B63"/>
+          </radialGradient>
+        `,
+        (p, m) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <!-- Twilight sidewalk -->
+          <path d="M12 108 H150 V150 H12 Z" fill="#524670" stroke="#1F1D24" stroke-width="2.4"/>
+          <!-- Brown zombie coat + goofy red tie -->
+          <path d="M46 126 L54 88 H106 L114 126 Z" fill="#7D583B" stroke="#1F1D24" stroke-width="3.2" stroke-linejoin="round"/>
+          <polygon points="73,88 87,88 80,104" fill="#F7F4EC" stroke="#1F1D24" stroke-width="2"/>
+          <polygon points="80,94 85,112 80,120 75,112" fill="#D93838" stroke="#1F1D24" stroke-width="2.2"/>
+          <!-- Zombie green head -->
+          <ellipse cx="80" cy="72" rx="22" ry="20" fill="#9DC47A" stroke="#1F1D24" stroke-width="3.2"/>
+          <!-- Goofy uneven cartoon eyes -->
+          <circle cx="71" cy="70" r="6.8" fill="#FFFDF5" stroke="#1F1D24" stroke-width="2.2"/>
+          <circle cx="89" cy="69" r="5.5" fill="#FFFDF5" stroke="#1F1D24" stroke-width="2.2"/>
+          <circle cx="72" cy="70" r="2.8" fill="#1F1D24"/>
+          <circle cx="88" cy="69" r="2.4" fill="#1F1D24"/>
+          <!-- Silly grin with cute buck teeth -->
+          <path d="M68 82 Q80 90 92 82" fill="none" stroke="#1F1D24" stroke-width="3" stroke-linecap="round"/>
+          <rect x="74" y="83" width="5" height="5" rx="1" fill="#FFFDF5" stroke="#1F1D24" stroke-width="1.4"/>
+          <rect x="82" y="83" width="5" height="5" rx="1" fill="#FFFDF5" stroke="#1F1D24" stroke-width="1.4"/>
+          <!-- Iconic Orange Road Traffic Cone Hat! -->
+          <g transform="rotate(${m === 'hurt' ? 18 : -6} 80 48)">
+            <ellipse cx="80" cy="56" rx="30" ry="7" fill="#FF7F1F" stroke="#1F1D24" stroke-width="3"/>
+            <polygon points="56,55 76,14 86,14 104,55" fill="#FF8C24" stroke="#1F1D24" stroke-width="3.2" stroke-linejoin="round"/>
+            <polygon points="65,38 95,38 98,46 62,46" fill="#FFFDF5" stroke="#1F1D24" stroke-width="2"/>
+          </g>
+        `,
+        '',
+        mood
+      );
+
+    case 'buckethead':
+      return stickerFrame(
+        id,
+        'BUCKETHEAD',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="40%" r="72%">
+            <stop offset="0%" stop-color="#D7E6F5"/>
+            <stop offset="60%" stop-color="#6B88A8"/>
+            <stop offset="100%" stop-color="#2E3F57"/>
+          </radialGradient>
+          <linearGradient id="${p}_bkt" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#E4ECF5"/>
+            <stop offset="45%" stop-color="#9EB1C7"/>
+            <stop offset="100%" stop-color="#5B6E85"/>
+          </linearGradient>
+        `,
+        (p, m) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <path d="M12 108 H150 V150 H12 Z" fill="#465870" stroke="#1F1D24" stroke-width="2.4"/>
+          <!-- Brown jacket + red tie -->
+          <path d="M46 126 L54 88 H106 L114 126 Z" fill="#7D583B" stroke="#1F1D24" stroke-width="3.2"/>
+          <polygon points="80,92 85,112 80,120 75,112" fill="#D93838" stroke="#1F1D24" stroke-width="2.2"/>
+          <!-- Zombie face peeking under the metal bucket -->
+          <ellipse cx="80" cy="75" rx="22" ry="19" fill="#9DC47A" stroke="#1F1D24" stroke-width="3.2"/>
+          <circle cx="71" cy="75" r="5.6" fill="#FFFDF5" stroke="#1F1D24" stroke-width="2.2"/>
+          <circle cx="89" cy="75" r="5.6" fill="#FFFDF5" stroke="#1F1D24" stroke-width="2.2"/>
+          <circle cx="72" cy="75" r="2.4" fill="#1F1D24"/>
+          <circle cx="88" cy="75" r="2.4" fill="#1F1D24"/>
+          <path d="M68 86 Q80 93 92 86" fill="none" stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round"/>
+          <!-- Shiny Dented Metal Bucket with Red Paint Splat! -->
+          <g transform="rotate(${m === 'hurt' ? -18 : 6} 80 50)">
+            <path d="M52 24 H108 L104 66 Q80 72 56 66 Z" fill="url(#${p}_bkt)" stroke="#1F1D24" stroke-width="3.2" stroke-linejoin="round"/>
+            <ellipse cx="80" cy="24" rx="28" ry="6.5" fill="#DCE6F2" stroke="#1F1D24" stroke-width="3"/>
+            <!-- Iconic red paint splatter drip -->
+            <path d="M78 26 Q94 24 98 36 Q96 52 91 48 Q88 38 84 54 Q79 52 78 40 Z" fill="#D93838" stroke="#1F1D24" stroke-width="1.8"/>
+            <!-- Curved wire handle -->
+            <path d="M54 58 Q80 84 106 58" fill="none" stroke="#2D3748" stroke-width="3" stroke-linecap="round"/>
+          </g>
+        `,
+        '',
+        mood
+      );
+
+    case 'disco_zombie':
+      return stickerFrame(
+        id,
+        'DISCO ZOMBIE',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="38%" r="72%">
+            <stop offset="0%" stop-color="#FF9EEB"/>
+            <stop offset="52%" stop-color="#8B3BD6"/>
+            <stop offset="100%" stop-color="#29124D"/>
+          </radialGradient>
+        `,
+        (p, m) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <!-- Disco spotlight beams -->
+          <polygon points="80,14 20,126 56,126" fill="#64F0FF" opacity="0.24"/>
+          <polygon points="80,14 104,126 140,126" fill="#FFE066" opacity="0.24"/>
+          <!-- Mini disco ball up top -->
+          <circle cx="80" cy="22" r="10" fill="#E8F4FF" stroke="#1F1D24" stroke-width="2.2"/>
+          <line x1="70" y1="22" x2="90" y2="22" stroke="#5A7291" stroke-width="1.4"/>
+          <line x1="80" y1="12" x2="80" y2="32" stroke="#5A7291" stroke-width="1.4"/>
+          <!-- Funky white collared disco jumpsuit -->
+          <path d="M44 126 L56 88 H104 L116 126 Z" fill="#F7F4FC" stroke="#1F1D24" stroke-width="3.2"/>
+          <polygon points="62,88 80,112 98,88" fill="#9E4CE0" stroke="#1F1D24" stroke-width="2.2"/>
+          <polygon points="80,98 85,105 80,112 75,105" fill="#FFE066" stroke="#1F1D24" stroke-width="1.8"/>
+          <!-- Huge Fluffy Disco Afro! -->
+          <g fill="#5C3820" stroke="#1F1D24" stroke-width="3">
+            <circle cx="56" cy="54" r="18"/>
+            <circle cx="104" cy="54" r="18"/>
+            <circle cx="68" cy="40" r="18"/>
+            <circle cx="92" cy="40" r="18"/>
+            <circle cx="80" cy="36" r="19"/>
+          </g>
+          <!-- Groovy zombie face -->
+          <ellipse cx="80" cy="68" rx="20" ry="18" fill="#A2C982" stroke="#1F1D24" stroke-width="3"/>
+          <!-- Star-shaped Neon Sunglasses! -->
+          <polygon points="68,60 71,65 77,65 72,69 74,75 68,71 62,75 64,69 59,65 65,65" fill="#FFE066" stroke="#1F1D24" stroke-width="2"/>
+          <polygon points="92,60 95,65 101,65 96,69 98,75 92,71 86,75 88,69 83,65 89,65" fill="#64F0FF" stroke="#1F1D24" stroke-width="2"/>
+          <line x1="75" y1="67" x2="85" y2="67" stroke="#1F1D24" stroke-width="2.6"/>
+          <!-- Groovy smile -->
+          <path d="M70 78 Q80 86 90 78" fill="#FFFFFF" stroke="#1F1D24" stroke-width="2.4" stroke-linecap="round"/>
+        `,
+        '',
+        mood
+      );
+
+    case 'gargantuar':
+      return stickerFrame(
+        id,
+        'GARGANTUAR',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="40%" r="72%">
+            <stop offset="0%" stop-color="#FFE0A3"/>
+            <stop offset="56%" stop-color="#D96E3B"/>
+            <stop offset="100%" stop-color="#54221F"/>
+          </radialGradient>
+        `,
+        (p, m) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <!-- Cracked ground -->
+          <path d="M12 112 H150 V150 H12 Z" fill="#5E453B" stroke="#1F1D24" stroke-width="2.4"/>
+          <!-- Giant Wooden Utility Pole over shoulder -->
+          <path d="M22 36 L116 62 L112 76 L18 50 Z" fill="#9E6234" stroke="#1F1D24" stroke-width="3.2"/>
+          <line x1="36" y1="26" x2="26" y2="62" stroke="#7A4822" stroke-width="7" stroke-linecap="round"/>
+          <line x1="36" y1="26" x2="26" y2="62" stroke="#1F1D24" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- Tiny cheeky Imp peeking on his back! -->
+          <circle cx="114" cy="48" r="12" fill="#A6CF84" stroke="#1F1D24" stroke-width="2.6"/>
+          <circle cx="110" cy="47" r="2.6" fill="#FFFFFF" stroke="#1F1D24" stroke-width="1.2"/>
+          <circle cx="118" cy="47" r="2.6" fill="#FFFFFF" stroke="#1F1D24" stroke-width="1.2"/>
+          <path d="M109 54 Q114 57 119 54" fill="none" stroke="#1F1D24" stroke-width="2"/>
+          <!-- Massive broad zombie torso & overalls -->
+          <path d="M36 66 Q52 46 80 48 Q108 46 124 66 L130 124 H30 Z" fill="#8EB872" stroke="#1F1D24" stroke-width="3.2"/>
+          <path d="M48 86 H112 L116 124 H44 Z" fill="#475A78" stroke="#1F1D24" stroke-width="3"/>
+          <line x1="58" y1="62" x2="62" y2="88" stroke="#475A78" stroke-width="8"/>
+          <line x1="102" y1="62" x2="98" y2="88" stroke="#475A78" stroke-width="8"/>
+          <!-- Big tough zombie head -->
+          <rect x="58" y="34" width="44" height="38" rx="12" fill="#9AC47C" stroke="#1F1D24" stroke-width="3.2"/>
+          <path d="M64 46 L76 50 M96 46 L84 50" stroke="#1F1D24" stroke-width="3.2" stroke-linecap="round"/>
+          ${m === 'befriended' || m === 'happy'
+            ? `<path d="M67 54 Q72 49 77 54 M83 54 Q88 49 93 54" fill="none" stroke="#1F1D24" stroke-width="2.8" stroke-linecap="round"/>
+               <path d="M70 64 Q80 70 90 64" fill="none" stroke="#1F1D24" stroke-width="2.6" stroke-linecap="round"/>`
+            : `<circle cx="71" cy="54" r="4.5" fill="#FFF9C4" stroke="#1F1D24" stroke-width="2"/>
+               <circle cx="89" cy="54" r="4.5" fill="#FFF9C4" stroke="#1F1D24" stroke-width="2"/>
+               <circle cx="71" cy="54" r="2" fill="#D93838"/><circle cx="89" cy="54" r="2" fill="#D93838"/>
+               <path d="M69 65 H91" stroke="#1F1D24" stroke-width="3" stroke-linecap="round"/>
+               <polygon points="73,65 76,60 79,65" fill="#FFFFFF" stroke="#1F1D24" stroke-width="1.4"/>
+               <polygon points="82,65 85,60 88,65" fill="#FFFFFF" stroke="#1F1D24" stroke-width="1.4"/>`
+          }
+        `,
+        '',
+        mood
+      );
+
+    case 'oslo':
+      return stickerFrame(
+        id,
+        'OSLO 1-2-3-4',
+        (p) => `
+          <radialGradient id="${p}_bg" cx="50%" cy="45%" r="72%">
+            <stop offset="0%" stop-color="#FFFDF5"/>
+            <stop offset="55%" stop-color="#FFE4EC"/>
+            <stop offset="100%" stop-color="#9BD8FF"/>
+          </radialGradient>
+        `,
+        (p) => `
+          <rect x="10" y="10" width="140" height="140" fill="url(#${p}_bg)"/>
+          <!-- Red 8-ray starburst aura -->
+          <g stroke="#E86F8C" stroke-width="3.2" stroke-linecap="round" opacity="0.6">
+            <line x1="80" y1="18" x2="80" y2="128"/>
+            <line x1="22" y1="74" x2="138" y2="74"/>
+            <line x1="38" y1="34" x2="122" y2="114"/>
+            <line x1="122" y1="34" x2="38" y2="114"/>
+          </g>
+          <!-- Iconic 1-2-3-4 OSLO Paper Guardian Head! -->
+          <rect x="44" y="34" width="72" height="68" rx="12" fill="#FFFDF8" stroke="#1F1D24" stroke-width="3.8"/>
+          <line x1="80" y1="34" x2="80" y2="102" stroke="#1F1D24" stroke-width="3.4"/>
+          <line x1="44" y1="68" x2="116" y2="68" stroke="#1F1D24" stroke-width="3.4"/>
+          <g font-family="'Fredoka', sans-serif" font-weight="700" font-size="24" text-anchor="middle">
+            <text x="62" y="59" fill="#1F1D24">1</text>
+            <text x="98" y="59" fill="#1B7FC4">2</text>
+            <text x="62" y="93" fill="#E86F8C">3</text>
+            <text x="98" y="93" fill="#D63B3B">4</text>
+          </g>
+          <!-- Mini starry red core below -->
+          <rect x="64" y="106" width="32" height="16" rx="3" fill="#FFF3F3" stroke="#D63B3B" stroke-width="2.6"/>
+          <line x1="64" y1="114" x2="96" y2="114" stroke="#D63B3B" stroke-width="2"/>
+          <line x1="80" y1="106" x2="80" y2="122" stroke="#D63B3B" stroke-width="2"/>
+        `,
+        '',
+        mood
+      );
+
     case 'ink_crown':
     default:
       return stickerFrame(

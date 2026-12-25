@@ -1,11 +1,15 @@
 /**
  * MODE 1: Pok Pok Style Montessori Open-Ended Sensory Playroom on the A4 Paper!
  * Zero text barriers, zero fail states — every single stroke & sticker on the A4 sheet
- * is a joyful, responsive, cause-and-effect acoustic toy that interacts with neighboring toys.
+ * is a joyful, responsive, cause-and-effect acoustic toy, now upgraded with:
+ * - 8 Plants vs. Zombies holographic stickers on an upper-right hand-drawn green lawn
+ * - Magnetic Interactive VS Bar supporting ANY 2 characters (Monsters, PvZ, OSLO, Ink-Blot)
+ *   with 26+ iconic signature matchup combos & bespoke animated showdowns!
  */
 
 import { A4_W, A4_H, ZONES, pointInRect, pointInCircle } from './a4Layout.js';
 import { audio } from './audio.js';
+import { FIGHTER_META, getMatchupConfig, pickRandomMatchup } from './vsBattles.js';
 
 const DOODLE_SETS = [
   { emoji: '☀️', bg: '#FFF4C2' },
@@ -17,18 +21,54 @@ const DOODLE_SETS = [
 ];
 
 export class PokPokMode {
-  constructor() {
+  constructor(app = null) {
+    this.app = app;
     this.state = null;
-    this.dragTarget = null; // { type: 'sticker'|'orb'|'bead'|'trail'|'net', obj, ox, oy }
+    this.dragTarget = null;
     this.seqStep = 0;
     this.seqTimer = 0;
     this.hasTouched = false;
+    this.lastComboId = '';
     this.reset();
   }
 
+  get lang() {
+    return (this.app && this.app.lang) || 'zh';
+  }
+
   reset() {
+    const monsterStickers = ZONES.stickerLadder.slots.map((s, idx) => ({
+      ...s,
+      source: 'ladder',
+      faction: 'monster',
+      homeX: s.x,
+      homeY: s.y,
+      mood: 'happy',
+      scale: 1,
+      rot: (idx % 2 === 0 ? -1 : 1) * 0.04,
+      dragging: false,
+      zOrder: idx,
+      wiggle: 0,
+      vsSlot: null,
+    }));
+
+    const pvzStickers = ZONES.pvzLawn.slots.map((s, idx) => ({
+      ...s,
+      source: 'pvz',
+      homeX: s.x,
+      homeY: s.y,
+      mood: 'happy',
+      scale: 1,
+      rot: (idx % 2 === 0 ? -1 : 1) * 0.03,
+      dragging: false,
+      zOrder: 6 + idx,
+      wiggle: 0,
+      vsSlot: null,
+    }));
+
     this.state = {
       mode: 'pokpok',
+      lang: this.lang,
       pointer: { x: 700, y: 500 },
       screenShake: 0,
       flagWind: 0,
@@ -47,7 +87,7 @@ export class PokPokMode {
         dragging: false,
         selected: false,
       })),
-      pinkGridCells: new Array(27).fill(null), // pastel musical xylophone cells!
+      pinkGridCells: new Array(27).fill(null),
 
       osloRows: ZONES.osloRows.map(() => ({
         beadT: 1,
@@ -61,9 +101,13 @@ export class PokPokMode {
       inkBlot: {
         x: ZONES.inkBlot.cx,
         y: ZONES.inkBlot.cy,
+        homeX: ZONES.inkBlot.cx,
+        homeY: ZONES.inkBlot.cy,
         happy: false,
         crownBounce: 0,
         visible: true,
+        dragging: false,
+        vsSlot: null,
       },
 
       osloAnim: { bounce: 0, shake: 0, armWave: 0, spin: 0, pinwheelAngle: 0, pinwheelVel: 0 },
@@ -73,17 +117,31 @@ export class PokPokMode {
       constellationMask: new Array(16).fill(false),
       redQuadStamps: [null, null, null, null],
 
-      stickers: ZONES.stickerLadder.slots.map((s, idx) => ({
-        ...s,
-        homeX: s.x,
-        homeY: s.y,
-        mood: 'happy',
-        scale: 1,
-        rot: (idx % 2 === 0 ? -1 : 1) * 0.04,
-        dragging: false,
-        zOrder: idx,
-        wiggle: 0,
-      })),
+      stickers: [...monsterStickers, ...pvzStickers],
+
+      // Interactive VS Bar Battle State!
+      vsDuel: {
+        leftId: null,
+        rightId: null,
+        dragHighlight: false,
+        hoverSide: null, // 'left' | 'right' | null while dragging a fighter over VS bar
+        active: false,
+        finished: false,
+        elapsed: 0,
+        duration: 3.9,
+        config: null,
+        beatIdx: 0,
+        projectiles: [],
+        shockwaves: [],
+        flyingProps: [],
+        leftPose: { dx: 0, dy: 0, scale: 1, rot: 0, frozen: 0, mood: 'happy' },
+        rightPose: { dx: 0, dy: 0, scale: 1, rot: 0, frozen: 0, mood: 'happy' },
+        discoAlpha: 0,
+        eclipseProgress: 0,
+        beamProgress: 0,
+        snowmanAlpha: 0,
+        winnerCrown: 0,
+      },
 
       clouds: [],
       trails: [],
@@ -97,17 +155,33 @@ export class PokPokMode {
     this.dragTarget = null;
   }
 
+  refreshLanguage() {
+    this.state.lang = this.lang;
+    const vs = this.state.vsDuel;
+    if (vs && vs.leftId && vs.rightId) {
+      vs.config = getMatchupConfig(vs.leftId, vs.rightId, this.lang);
+    }
+  }
+
   tidyAll() {
     audio.playWindChime();
+    this._clearVsArena(false);
     for (const s of this.state.stickers) {
       s.dragging = false;
+      s.vsSlot = null;
       s.x = s.homeX;
       s.y = s.homeY;
       s.scale = 1;
       s.rot = 0;
+      s.mood = 'happy';
     }
+    this.state.inkBlot.x = this.state.inkBlot.homeX;
+    this.state.inkBlot.y = this.state.inkBlot.homeY;
+    this.state.inkBlot.dragging = false;
+    this.state.inkBlot.vsSlot = null;
     for (const o of this.state.orbs) {
       o.dragging = false;
+      o.returning = false;
       o.x = o.homeX;
       o.y = o.homeY;
     }
@@ -119,25 +193,306 @@ export class PokPokMode {
     this._spawnSparkles(700, 495, '#F0B429', 18);
   }
 
+  _clearVsArena(returnSeatedHome = true) {
+    const vs = this.state.vsDuel;
+    if (returnSeatedHome) {
+      for (const s of this.state.stickers) {
+        if (s.vsSlot) {
+          s.vsSlot = null;
+          s.x = s.homeX;
+          s.y = s.homeY;
+          s.scale = 1;
+          s.rot = 0;
+          s.mood = 'happy';
+        }
+      }
+      if (this.state.inkBlot.vsSlot) {
+        this.state.inkBlot.vsSlot = null;
+        this.state.inkBlot.x = this.state.inkBlot.homeX;
+        this.state.inkBlot.y = this.state.inkBlot.homeY;
+      }
+    }
+    vs.leftId = null;
+    vs.rightId = null;
+    vs.active = false;
+    vs.finished = false;
+    vs.elapsed = 0;
+    vs.config = null;
+    vs.beatIdx = 0;
+    vs.projectiles = [];
+    vs.shockwaves = [];
+    vs.flyingProps = [];
+    vs.discoAlpha = 0;
+    vs.eclipseProgress = 0;
+    vs.beamProgress = 0;
+    vs.snowmanAlpha = 0;
+    vs.winnerCrown = 0;
+    vs.leftPose = { dx: 0, dy: 0, scale: 1, rot: 0, frozen: 0, mood: 'happy' };
+    vs.rightPose = { dx: 0, dy: 0, scale: 1, rot: 0, frozen: 0, mood: 'happy' };
+  }
+
+  _seatFighter(fighterId, side) {
+    const vs = this.state.vsDuel;
+    const slotPos = side === 'left' ? ZONES.vsArena.leftSlot : ZONES.vsArena.rightSlot;
+    const otherSide = side === 'left' ? 'right' : 'left';
+    const currentInSlot = side === 'left' ? vs.leftId : vs.rightId;
+    const currentInOther = otherSide === 'left' ? vs.leftId : vs.rightId;
+
+    // If this same fighter was already seated on the opposite side, swap cleanly!
+    if (currentInOther === fighterId) {
+      if (currentInSlot && currentInSlot !== fighterId) {
+        this._placeTokenAtSlot(currentInSlot, otherSide);
+        if (otherSide === 'left') vs.leftId = currentInSlot;
+        else vs.rightId = currentInSlot;
+      } else {
+        if (otherSide === 'left') vs.leftId = null;
+        else vs.rightId = null;
+      }
+    } else if (currentInSlot && currentInSlot !== fighterId) {
+      // Return previous occupant smoothly home
+      this._returnFighterHome(currentInSlot);
+    }
+
+    if (side === 'left') vs.leftId = fighterId;
+    else vs.rightId = fighterId;
+
+    this._placeTokenAtSlot(fighterId, side);
+    audio.playStickerSlap();
+    audio.playMonsterVoice(fighterId);
+    const meta = FIGHTER_META[fighterId] || FIGHTER_META.oslo;
+    this._spawnSparkles(slotPos.x, slotPos.y, meta.color, 14);
+
+    if (vs.leftId && vs.rightId) {
+      this._startVsShowdown();
+    } else {
+      vs.active = false;
+      vs.finished = false;
+      vs.config = null;
+      vs.projectiles = [];
+      vs.shockwaves = [];
+      vs.flyingProps = [];
+      vs.discoAlpha = 0;
+      vs.eclipseProgress = 0;
+      vs.beamProgress = 0;
+      vs.snowmanAlpha = 0;
+      vs.winnerCrown = 0;
+    }
+  }
+
+  _placeTokenAtSlot(fighterId, side) {
+    const slotPos = side === 'left' ? ZONES.vsArena.leftSlot : ZONES.vsArena.rightSlot;
+    const st = this.state.stickers.find((s) => s.id === fighterId);
+    if (st) {
+      st.vsSlot = side;
+      st.dragging = false;
+      st.x = slotPos.x;
+      st.y = slotPos.y;
+      st.scale = 1.24;
+      st.rot = 0;
+      st.mood = 'battle';
+      st.zOrder = Math.max(...this.state.stickers.map((x) => x.zOrder)) + 1;
+    } else if (fighterId === 'ink_crown') {
+      this.state.inkBlot.vsSlot = side;
+      this.state.inkBlot.dragging = false;
+      this.state.inkBlot.x = this.state.inkBlot.homeX;
+      this.state.inkBlot.y = this.state.inkBlot.homeY;
+    }
+  }
+
+  _returnFighterHome(fighterId) {
+    const st = this.state.stickers.find((s) => s.id === fighterId);
+    if (st) {
+      st.vsSlot = null;
+      st.x = st.homeX;
+      st.y = st.homeY;
+      st.scale = 1;
+      st.rot = 0;
+      st.mood = 'happy';
+    } else if (fighterId === 'ink_crown') {
+      this.state.inkBlot.vsSlot = null;
+      this.state.inkBlot.x = this.state.inkBlot.homeX;
+      this.state.inkBlot.y = this.state.inkBlot.homeY;
+    }
+  }
+
+  _unseatSide(side) {
+    const vs = this.state.vsDuel;
+    const oldId = side === 'left' ? vs.leftId : vs.rightId;
+    if (!oldId) return;
+    if (side === 'left') vs.leftId = null;
+    else vs.rightId = null;
+    vs.active = false;
+    vs.finished = false;
+    vs.config = null;
+    vs.projectiles = [];
+    vs.shockwaves = [];
+    vs.flyingProps = [];
+    vs.discoAlpha = 0;
+    vs.eclipseProgress = 0;
+    vs.beamProgress = 0;
+    vs.snowmanAlpha = 0;
+    vs.winnerCrown = 0;
+  }
+
+  _startRandomVs() {
+    this._clearVsArena(true);
+    const [a, b] = pickRandomMatchup(this.lastComboId);
+    this._seatFighter(a, 'left');
+    this._seatFighter(b, 'right');
+  }
+
+  _startVsShowdown() {
+    const vs = this.state.vsDuel;
+    if (!vs.leftId || !vs.rightId) return;
+    const cfg = getMatchupConfig(vs.leftId, vs.rightId, this.lang);
+    this.lastComboId = cfg.comboId;
+
+    vs.config = cfg;
+    vs.active = true;
+    vs.finished = false;
+    vs.elapsed = 0;
+    vs.duration = cfg.duration || 3.9;
+    vs.beatIdx = 0;
+    vs.projectiles = [];
+    vs.shockwaves = [];
+    vs.flyingProps = [];
+    vs.discoAlpha = 0;
+    vs.eclipseProgress = 0;
+    vs.beamProgress = 0;
+    vs.snowmanAlpha = 0;
+    vs.winnerCrown = 0;
+    vs.leftPose = { dx: 0, dy: 0, scale: 1, rot: 0, frozen: 0, mood: 'battle' };
+    vs.rightPose = { dx: 0, dy: 0, scale: 1, rot: 0, frozen: 0, mood: 'battle' };
+
+    audio.playVsStart();
+    this._spawnSparkles(ZONES.vsArena.center.x, ZONES.vsArena.center.y, cfg.fxColor, 20);
+  }
+
+  _addFloater(x, y, text, color, scale = 1) {
+    this.state.floaters.push({ x, y, text, color, scale, life: 1.25, maxLife: 1.25 });
+  }
+
+  _playPvzTapBurst(st) {
+    const id = st.id;
+    if (id === 'peashooter') {
+      this._spawnSparkles(st.x + 24, st.y, '#69D842', 10);
+      this._addFloater(st.x, st.y - 34, 'PEW! 🌱', '#3D9E28', 0.85);
+    } else if (id === 'sunflower') {
+      this._spawnSparkles(st.x, st.y, '#FFD43B', 14);
+      this._addFloater(st.x, st.y - 34, '☀️ +25', '#D68A00', 0.85);
+    } else if (id === 'snow_pea') {
+      this._spawnSparkles(st.x, st.y, '#64D8FF', 12);
+      this._addFloater(st.x, st.y - 34, '❄️ BRRR!', '#1B7FC4', 0.85);
+    } else if (id === 'cherry_bomb') {
+      this._spawnSparkles(st.x, st.y, '#FF4F40', 14);
+      this._addFloater(st.x, st.y - 34, '💥 3..2..1!', '#D63B3B', 0.85);
+    } else if (id === 'disco_zombie') {
+      this._spawnEmojiParticles(st.x, st.y, 'note', 4);
+    } else if (id === 'gargantuar') {
+      this.state.screenShake = 0.16;
+      this._spawnSparkles(st.x, st.y, '#C7582E', 12);
+    }
+  }
+
   onPointerDown(pt) {
     this.state.pointer = pt;
+    this.state.lang = this.lang;
     if (!this.hasTouched) {
       this.hasTouched = true;
       const w = document.getElementById('pokpok-whisper');
       if (w) w.classList.add('faded');
     }
 
-    // 1. Check Stickers first (top-most zOrder so dragged stickers grab cleanly!)
+    const va = ZONES.vsArena;
+    const vs = this.state.vsDuel;
+    const hasFighters = !!(vs.leftId || vs.rightId);
+
+    // 0. Check Interactive VS Bar Controls first!
+    if (!hasFighters) {
+      // Compact "🎲 随机VS" chip at top of VS bar
+      if (pointInRect(pt.x, pt.y, va.idleRandomBtn, 6)) {
+        this._startRandomVs();
+        return;
+      }
+    } else {
+      // Action pills when 2 fighters seated (Replay / Random / Clear)
+      if (vs.leftId && vs.rightId) {
+        if (pointInRect(pt.x, pt.y, va.btnReplay, 5)) {
+          this._startVsShowdown();
+          return;
+        }
+        if (pointInRect(pt.x, pt.y, va.btnRandom, 5)) {
+          this._startRandomVs();
+          return;
+        }
+        if (pointInRect(pt.x, pt.y, va.btnClear, 5)) {
+          audio.playWindChime();
+          this._clearVsArena(true);
+          return;
+        }
+        // Tapping the big center VS badge also replays the battle!
+        if (pointInCircle(pt.x, pt.y, va.center.x, va.center.y, 38)) {
+          this._startVsShowdown();
+          return;
+        }
+      } else {
+        // 1 fighter seated: check "OSLO 应战" button on the empty slot + Random + Clear
+        const emptySide = vs.leftId ? 'right' : 'left';
+        const emptyPos = emptySide === 'left' ? va.leftSlot : va.rightSlot;
+        const osloBtn = {
+          x: emptyPos.x - va.osloJoinBtnW / 2,
+          y: emptyPos.y + emptyPos.r + 12,
+          w: va.osloJoinBtnW,
+          h: va.osloJoinBtnH,
+        };
+        if (pointInRect(pt.x, pt.y, osloBtn, 6) || pointInCircle(pt.x, pt.y, emptyPos.x, emptyPos.y, emptyPos.r)) {
+          this._seatFighter('oslo', emptySide);
+          return;
+        }
+        if (pointInRect(pt.x, pt.y, va.btnRandom, 6)) {
+          this._startRandomVs();
+          return;
+        }
+        if (pointInRect(pt.x, pt.y, va.btnClear, 6)) {
+          audio.playWindChime();
+          this._clearVsArena(true);
+          return;
+        }
+      }
+
+      // Clicking a virtual fighter ('oslo' or 'ink_crown') seated in VS unseats it cleanly
+      if (vs.leftId && (vs.leftId === 'oslo' || vs.leftId === 'ink_crown') && pointInCircle(pt.x, pt.y, va.leftSlot.x, va.leftSlot.y, va.leftSlot.r)) {
+        audio.playStickerPeel();
+        this._returnFighterHome(vs.leftId);
+        this._unseatSide('left');
+        return;
+      }
+      if (vs.rightId && (vs.rightId === 'oslo' || vs.rightId === 'ink_crown') && pointInCircle(pt.x, pt.y, va.rightSlot.x, va.rightSlot.y, va.rightSlot.r)) {
+        audio.playStickerPeel();
+        this._returnFighterHome(vs.rightId);
+        this._unseatSide('right');
+        return;
+      }
+    }
+
+    // 1. Check ALL Stickers (6 Monster Ladder + 8 PvZ Lawn, top-most zOrder first!)
     const sortedSt = [...this.state.stickers].sort((a, b) => b.zOrder - a.zOrder);
     for (const st of sortedSt) {
-      if (pointInCircle(pt.x, pt.y, st.x, st.y, st.r * 1.15)) {
+      const hitR = st.vsSlot ? st.r * 1.38 : st.r * 1.15;
+      if (pointInCircle(pt.x, pt.y, st.x, st.y, hitR)) {
+        if (st.vsSlot) {
+          this._unseatSide(st.vsSlot);
+          st.vsSlot = null;
+        }
         st.dragging = true;
         st.zOrder = Math.max(...this.state.stickers.map((x) => x.zOrder)) + 1;
-        st.scale = 1.18;
+        st.scale = 1.2;
         st.mood = 'befriended';
+        vs.dragHighlight = true;
         audio.playStickerPeel();
         audio.playMonsterVoice(st.id);
         this._spawnSparkles(st.x, st.y, '#FFE066', 10);
+        if (st.source === 'pvz') this._playPvzTapBurst(st);
         this.dragTarget = { type: 'sticker', obj: st, ox: pt.x - st.x, oy: pt.y - st.y };
         return;
       }
@@ -155,28 +510,30 @@ export class PokPokMode {
       }
     }
 
-    // 3. Check 6 OSLO VS Beads & Letters!
-    for (let i = 0; i < ZONES.osloRows.length; i++) {
-      const r = ZONES.osloRows[i];
-      const rs = this.state.osloRows[i];
-      const bx = r.lineX1 + (r.endX - r.lineX1) * rs.beadT;
-      if (pointInCircle(pt.x, pt.y, bx, r.y, 28)) {
-        audio.playBeadSlide(rs.beadT);
-        if (r.symbol === '◇') {
-          audio.playWindChime();
-          this._spawnCloud(bx, r.y, '#FFE066', '#E86F8C', 110);
-        }
-        this.dragTarget = { type: 'bead', rowIdx: i };
-        return;
-      }
-      // Tap O-S-L-O letters!
-      for (let li = 0; li < 4; li++) {
-        const lx = r.osloX + li * 42;
-        if (pointInCircle(pt.x, pt.y, lx, r.y, 24)) {
-          rs.letterJumps[li] = 1;
-          audio.playKalimba(i + li);
-          this._spawnSparkles(lx, r.y - 12, '#E86F8C', 7);
+    // 3. Check 6 OSLO VS Beads & Letters (only when VS slots are empty so it never clashes!)
+    if (!hasFighters) {
+      for (let i = 0; i < ZONES.osloRows.length; i++) {
+        const r = ZONES.osloRows[i];
+        const rs = this.state.osloRows[i];
+        const bx = r.lineX1 + (r.endX - r.lineX1) * rs.beadT;
+        if (pointInCircle(pt.x, pt.y, bx, r.y, 28)) {
+          audio.playBeadSlide(rs.beadT);
+          if (r.symbol === '◇') {
+            audio.playWindChime();
+            this._spawnCloud(bx, r.y, '#FFE066', '#E86F8C', 110);
+          }
+          this.dragTarget = { type: 'bead', rowIdx: i };
           return;
+        }
+        // Tap O-S-L-O letters!
+        for (let li = 0; li < 4; li++) {
+          const lx = r.osloX + li * 36;
+          if (pointInCircle(pt.x, pt.y, lx, r.y, 22)) {
+            rs.letterJumps[li] = 1;
+            audio.playKalimba(i + li);
+            this._spawnSparkles(lx, r.y - 12, '#E86F8C', 7);
+            return;
+          }
         }
       }
     }
@@ -274,7 +631,7 @@ export class PokPokMode {
       }
     }
 
-    // 11. Bottom-Left Toys: Star-Gate, 6x, 100, 60, Crowned Ink-Blot!
+    // 11. Bottom-Left Toys: Star-Gate, 6x, 100, 60, Crowned Ink-Blot (now also draggable into VS!)
     if (pointInRect(pt.x, pt.y, ZONES.starGate, 10)) {
       this.state.gateFlash = 1;
       audio.playJellyBloop('blue');
@@ -288,12 +645,21 @@ export class PokPokMode {
       return;
     }
 
-    if (pointInCircle(pt.x, pt.y, ZONES.inkBlot.cx, ZONES.inkBlot.cy, 62)) {
+    if (pointInCircle(pt.x, pt.y, this.state.inkBlot.x, this.state.inkBlot.y, 62)) {
       this.state.inkBlot.crownBounce = 1;
       this.state.inkBlot.happy = true;
+      this.state.inkBlot.dragging = true;
+      vs.dragHighlight = true;
       audio.playMonsterVoice('ink_crown');
-      this._spawnSparkles(ZONES.inkBlot.cx, ZONES.inkBlot.cy - 20, '#F0B429', 14);
-      this._spawnEmojiParticles(ZONES.inkBlot.cx, ZONES.inkBlot.cy, 'heart', 4);
+      this._spawnSparkles(this.state.inkBlot.x, this.state.inkBlot.y - 20, '#F0B429', 14);
+      this._spawnEmojiParticles(this.state.inkBlot.x, this.state.inkBlot.y, 'heart', 4);
+      this.dragTarget = {
+        type: 'inkblot',
+        startX: pt.x,
+        startY: pt.y,
+        ox: pt.x - this.state.inkBlot.x,
+        oy: pt.y - this.state.inkBlot.y,
+      };
       return;
     }
 
@@ -347,13 +713,31 @@ export class PokPokMode {
     if (!this.dragTarget) return;
 
     const dt = this.dragTarget;
+    const va = ZONES.vsArena;
+    const vs = this.state.vsDuel;
+
     if (dt.type === 'sticker') {
       const st = dt.obj;
-      const nx = Math.max(55, Math.min(A4_W - 55, pt.x - dt.ox));
-      const ny = Math.max(55, Math.min(A4_H - 55, pt.y - dt.oy));
+      const nx = Math.max(50, Math.min(A4_W - 50, pt.x - dt.ox));
+      const ny = Math.max(50, Math.min(A4_H - 50, pt.y - dt.oy));
       st.rot = Math.max(-0.35, Math.min(0.35, (nx - st.x) * 0.015));
       st.x = nx;
       st.y = ny;
+
+      if (pointInRect(st.x, st.y, va.bounds, 22)) {
+        vs.hoverSide = st.x < va.center.x ? 'left' : 'right';
+      } else {
+        vs.hoverSide = null;
+      }
+    } else if (dt.type === 'inkblot') {
+      const ib = this.state.inkBlot;
+      if (Math.hypot(pt.x - dt.startX, pt.y - dt.startY) > 16) {
+        ib.x = Math.max(55, Math.min(A4_W - 55, pt.x - dt.ox));
+        ib.y = Math.max(55, Math.min(A4_H - 55, pt.y - dt.oy));
+        vs.hoverSide = pointInRect(ib.x, ib.y, va.bounds, 24)
+          ? (ib.x < va.center.x ? 'left' : 'right')
+          : null;
+      }
     } else if (dt.type === 'orb') {
       const o = dt.obj;
       o.x = Math.max(45, Math.min(A4_W - 45, pt.x - dt.ox));
@@ -380,23 +764,45 @@ export class PokPokMode {
   onPointerUp() {
     if (!this.dragTarget) return;
     const dt = this.dragTarget;
+    const va = ZONES.vsArena;
+    const vs = this.state.vsDuel;
+    vs.dragHighlight = false;
+    vs.hoverSide = null;
 
     if (dt.type === 'sticker') {
       const st = dt.obj;
       st.dragging = false;
+
+      // Did the user drop this character inside the VS Bar?!
+      if (pointInRect(st.x, st.y, va.bounds, 22)) {
+        const dropSide = st.x < va.center.x ? 'left' : 'right';
+        this._seatFighter(st.id, dropSide);
+        this.dragTarget = null;
+        return;
+      }
+
       st.scale = 1;
       st.rot = (Math.random() - 0.5) * 0.12;
       audio.playStickerSlap();
 
-      // Check friendship high-five with another sticker or OSLO or Ink-Blot!
+      // Check friendship high-five or playful rival spark with another sticker on the paper!
       for (const other of this.state.stickers) {
-        if (other !== st && Math.hypot(st.x - other.x, st.y - other.y) < 105) {
-          audio.playMagicMix();
-          other.mood = 'befriended';
-          this._spawnEmojiParticles((st.x + other.x) / 2, (st.y + other.y) / 2, 'heart', 6);
+        if (other !== st && !other.vsSlot && Math.hypot(st.x - other.x, st.y - other.y) < 100) {
+          const isPvzClash =
+            (st.faction === 'plant' && other.faction === 'zombie') ||
+            (st.faction === 'zombie' && other.faction === 'plant');
+          if (isPvzClash) {
+            audio.playPeaPop();
+            this._spawnSparkles((st.x + other.x) / 2, (st.y + other.y) / 2, '#FFE066', 14);
+            this._addFloater((st.x + other.x) / 2, (st.y + other.y) / 2 - 28, '⚡ VS!', '#D63B3B', 0.95);
+          } else {
+            audio.playMagicMix();
+            other.mood = 'befriended';
+            this._spawnEmojiParticles((st.x + other.x) / 2, (st.y + other.y) / 2, 'heart', 6);
+          }
         }
       }
-      if (pointInRect(st, { x: ZONES.oslo.head.x - 40, y: ZONES.oslo.head.y - 40, w: 290, h: 350 })) {
+      if (pointInRect(st.x, st.y, { x: ZONES.oslo.head.x - 40, y: ZONES.oslo.head.y - 40, w: 290, h: 350 })) {
         this.state.osloAnim.bounce = 1;
         this.state.osloAnim.armWave = 1;
         audio.playVictory();
@@ -408,12 +814,21 @@ export class PokPokMode {
         audio.playMagicMix();
         this._spawnEmojiParticles(ZONES.inkBlot.cx, ZONES.inkBlot.cy, 'heart', 6);
       }
+    } else if (dt.type === 'inkblot') {
+      const ib = this.state.inkBlot;
+      ib.dragging = false;
+      if (pointInRect(ib.x, ib.y, va.bounds, 24)) {
+        const dropSide = ib.x < va.center.x ? 'left' : 'right';
+        this._seatFighter('ink_crown', dropSide);
+      }
+      // Return Ink-Blot home smoothly (its die-cut sticker copy battles in VS!)
+      ib.x = ib.homeX;
+      ib.y = ib.homeY;
     } else if (dt.type === 'orb') {
       const o = dt.obj;
       o.dragging = false;
       o.squash = -0.35;
 
-      // Did the toddler drop this orb onto ANOTHER orb -> Pok Pok Color Alchemy Weather!!
       let mixed = false;
       for (const other of this.state.orbs) {
         if (other !== o && Math.hypot(o.x - other.x, o.y - other.y) < 76) {
@@ -424,14 +839,12 @@ export class PokPokMode {
           break;
         }
       }
-      // Dropped onto OSLO Guardian -> happy colorful dance!
       if (!mixed && Math.hypot(o.x - ZONES.oslo.cx, o.y - 590) < 150) {
         audio.playMagicMix();
         this.state.osloAnim.bounce = 1;
         this.state.osloAnim.spin = 1;
         this._spawnCloud(ZONES.oslo.cx, 580, o.color, '#FFE066', 180);
       }
-      // Dropped onto any Monster Sticker -> sticker celebrates!
       for (const st of this.state.stickers) {
         if (Math.hypot(o.x - st.x, o.y - st.y) < 85) {
           audio.playMonsterVoice(st.id);
@@ -440,13 +853,522 @@ export class PokPokMode {
         }
       }
 
-      // Gently spring back home after mixing so orbs stay easy to find!
       if (mixed || Math.hypot(o.x - o.homeX, o.y - o.homeY) > 120) {
         o.returning = true;
       }
     }
 
     this.dragTarget = null;
+  }
+
+  // ==================== CHOREOGRAPHED VS MATCHUP ANIMATION ENGINE ====================
+
+  _updateVsBattle(dt) {
+    const vs = this.state.vsDuel;
+    if (!vs.active && !vs.finished) return;
+    const cfg = vs.config;
+    if (!cfg) return;
+
+    const L = ZONES.vsArena.leftSlot;
+    const R = ZONES.vsArena.rightSlot;
+    const C = ZONES.vsArena.center;
+
+    // Update VS projectiles, shockwaves, and flying props
+    for (let i = vs.projectiles.length - 1; i >= 0; i--) {
+      const p = vs.projectiles[i];
+      p.t += dt / p.dur;
+      if (p.t >= 1) {
+        if (p.onHit) p.onHit();
+        vs.projectiles.splice(i, 1);
+        continue;
+      }
+      const arc = Math.sin(p.t * Math.PI) * (p.arc || 0);
+      p.x = p.x0 + (p.x1 - p.x0) * p.t;
+      p.y = p.y0 + (p.y1 - p.y0) * p.t - arc;
+      p.rot = (p.rot || 0) + (p.vrot || 8) * dt;
+    }
+
+    for (let i = vs.shockwaves.length - 1; i >= 0; i--) {
+      const sw = vs.shockwaves[i];
+      sw.t += dt / sw.dur;
+      if (sw.t >= 1) vs.shockwaves.splice(i, 1);
+    }
+
+    for (let i = vs.flyingProps.length - 1; i >= 0; i--) {
+      const fp = vs.flyingProps[i];
+      fp.life -= dt;
+      fp.x += fp.vx * dt;
+      fp.y += fp.vy * dt;
+      fp.vy += 460 * dt;
+      fp.rot += fp.vrot * dt;
+      if (fp.life <= 0) vs.flyingProps.splice(i, 1);
+    }
+
+    // If showdown finished, hold a lively celebration pose!
+    if (vs.finished) {
+      vs.winnerCrown = Math.min(1, vs.winnerCrown + dt * 3.5);
+      const t = performance.now() / 1000;
+      const winBobL = (cfg.winner === 'left' || cfg.winner === 'both') ? Math.abs(Math.sin(t * 5)) * -10 : 0;
+      const winBobR = (cfg.winner === 'right' || cfg.winner === 'both') ? Math.abs(Math.sin(t * 5 + 0.8)) * -10 : 0;
+      vs.leftPose.dy += (winBobL - vs.leftPose.dy) * Math.min(1, dt * 10);
+      vs.rightPose.dy += (winBobR - vs.rightPose.dy) * Math.min(1, dt * 10);
+      vs.leftPose.dx *= Math.pow(0.05, dt);
+      vs.rightPose.dx *= Math.pow(0.05, dt);
+      vs.leftPose.scale += ((cfg.winner === 'left' ? 1.12 : 1) - vs.leftPose.scale) * Math.min(1, dt * 6);
+      vs.rightPose.scale += ((cfg.winner === 'right' ? 1.12 : 1) - vs.rightPose.scale) * Math.min(1, dt * 6);
+      return;
+    }
+
+    vs.elapsed += dt;
+    const t = vs.elapsed;
+    const pSide = cfg.primarySide;
+    const sSide = pSide === 'left' ? 'right' : 'left';
+    const pSlot = pSide === 'left' ? L : R;
+    const sSlot = sSide === 'left' ? L : R;
+    const pPose = pSide === 'left' ? vs.leftPose : vs.rightPose;
+    const sPose = sSide === 'left' ? vs.leftPose : vs.rightPose;
+    const dir = pSide === 'left' ? 1 : -1;
+
+    const anim = cfg.animType;
+
+    // 1. PEA BARRAGE (Peashooter vs Conehead / Buckethead / Zombies)
+    if (anim === 'pea_barrage') {
+      const fireTimes = [0.45, 0.85, 1.25, 1.65, 2.05, 2.55];
+      if (vs.beatIdx < fireTimes.length && t >= fireTimes[vs.beatIdx]) {
+        const idx = vs.beatIdx++;
+        const isMega = idx === fireTimes.length - 1;
+        pPose.dx = -dir * (isMega ? 24 : 12);
+        pPose.scale = isMega ? 1.28 : 1.12;
+        audio.playPeaPop(isMega ? 0.72 : 1 + idx * 0.06);
+        vs.projectiles.push({
+          x0: pSlot.x + dir * 36, y0: pSlot.y,
+          x1: sSlot.x - dir * 24, y1: sSlot.y,
+          x: pSlot.x, y: pSlot.y,
+          t: 0, dur: isMega ? 0.44 : 0.34,
+          r: isMega ? 22 : 12,
+          color: '#7CE844', stroke: '#1F1D24',
+          arc: isMega ? 36 : 16,
+          onHit: () => {
+            sPose.dx = dir * (isMega ? 28 : 14);
+            sPose.rot = dir * (isMega ? 0.35 : 0.16);
+            sPose.mood = 'hurt';
+            this._spawnSparkles(sSlot.x, sSlot.y, '#8BFF5E', isMega ? 20 : 8);
+            if (cfg.propEmoji === '🪣') audio.playMetalClang(idx);
+            else audio.playHit(idx + 1, isMega);
+            if (isMega) {
+              this.state.screenShake = 0.28;
+              vs.shockwaves.push({ x: sSlot.x, y: sSlot.y, color: '#7CE844', maxR: 115, t: 0, dur: 0.55 });
+              this._addFloater(C.x, C.y - 34, cfg.comicWord, '#2F8A1E', 1.1);
+              if (cfg.propEmoji === '🚧' || cfg.propEmoji === '🪣') {
+                vs.flyingProps.push({
+                  emoji: cfg.propEmoji, x: sSlot.x, y: sSlot.y - 35,
+                  vx: dir * 130, vy: -360, rot: 0, vrot: dir * 11, life: 1.8, size: 44,
+                });
+              }
+            }
+          },
+        });
+      }
+      pPose.dx *= Math.pow(0.02, dt);
+      pPose.scale += (1 - pPose.scale) * Math.min(1, dt * 8);
+      sPose.dx *= Math.pow(0.03, dt);
+      sPose.rot *= Math.pow(0.04, dt);
+    }
+
+    // 2. TORCHWOOD FIRE-PEAS (Peashooter + Magos!)
+    else if (anim === 'torchwood_combo') {
+      const fireTimes = [0.4, 0.85, 1.3, 1.75, 2.2];
+      if (vs.beatIdx < fireTimes.length && t >= fireTimes[vs.beatIdx]) {
+        const idx = vs.beatIdx++;
+        pPose.dx = -dir * 14;
+        sPose.scale = 1.2;
+        audio.playPeaPop(1 + idx * 0.08);
+        // Green pea flies to center -> ignites in Magos's flame -> bursts fire-peas!
+        vs.projectiles.push({
+          x0: pSlot.x + dir * 32, y0: pSlot.y,
+          x1: C.x, y1: C.y,
+          x: pSlot.x, y: pSlot.y,
+          t: 0, dur: 0.28, r: 13, color: '#69D842', stroke: '#1F1D24', arc: 14,
+          onHit: () => {
+            audio.playHit(idx + 2, true);
+            this._spawnSparkles(C.x, C.y, '#FF6B2B', 14);
+            this._spawnSparkles(C.x, C.y, '#FFE066', 10);
+            vs.shockwaves.push({ x: C.x, y: C.y, color: '#FF6B2B', maxR: 85 + idx * 14, t: 0, dur: 0.45 });
+            if (idx === fireTimes.length - 1) {
+              audio.playCherryBoom();
+              this._addFloater(C.x, C.y - 38, cfg.comicWord, '#D63B3B', 1.15);
+              this._spawnConfetti(C.x, C.y, 34);
+              pPose.mood = 'befriended';
+              sPose.mood = 'befriended';
+            }
+          },
+        });
+        // Simultaneous flame tongue from Magos to center!
+        vs.projectiles.push({
+          x0: sSlot.x - dir * 32, y0: sSlot.y,
+          x1: C.x, y1: C.y,
+          x: sSlot.x, y: sSlot.y,
+          t: 0, dur: 0.28, r: 15, color: '#FF5722', stroke: '#FFE066', emoji: '🔥', arc: 18,
+        });
+      }
+      pPose.dx *= Math.pow(0.03, dt);
+      sPose.scale += (1 - sPose.scale) * Math.min(1, dt * 6);
+    }
+
+    // 3. CHERRY NUKE / VOLCANO FIREWORKS / CHERRY SODA!
+    else if (anim === 'cherry_nuke' || anim === 'volcano_fireworks' || anim === 'cherry_soda') {
+      if (t < 1.55) {
+        // Cherry Bomb swells huge & shakes violently with rising suspense!
+        const charge = t / 1.55;
+        pPose.scale = 1 + charge * 0.95;
+        pPose.dx = (Math.random() - 0.5) * 14 * charge;
+        pPose.dy = (Math.random() - 0.5) * 14 * charge;
+        if (vs.beatIdx === 0 && t > 0.2) { vs.beatIdx = 1; audio.playMonsterVoice('cherry_bomb'); }
+        if (vs.beatIdx === 1 && t > 0.8) { vs.beatIdx = 2; audio.playPeaPop(1.3); this._addFloater(pSlot.x, pSlot.y - 68, '3...2...1!', '#D63B3B', 0.95); }
+      } else if (vs.beatIdx < 3) {
+        vs.beatIdx = 3;
+        pPose.scale = 1.05;
+        pPose.dx = 0;
+        pPose.dy = 0;
+        this.state.screenShake = 0.55;
+        audio.playCherryBoom();
+
+        if (anim === 'cherry_soda') {
+          // Sparkling fizzy pink + ice-blue soda bubble fountain!
+          vs.shockwaves.push({ x: C.x, y: C.y, color: '#FF88B4', maxR: 185, t: 0, dur: 0.7 });
+          vs.shockwaves.push({ x: C.x, y: C.y, color: '#7CD8FF', maxR: 145, t: 0, dur: 0.55 });
+          this._spawnCloud(C.x, C.y, '#FF88B4', '#8CE8FF', 165);
+          for (let k = 0; k < 12; k++) {
+            vs.flyingProps.push({
+              emoji: '🫧', x: C.x, y: C.y,
+              vx: (Math.random() - 0.5) * 320, vy: -180 - Math.random() * 240,
+              rot: 0, vrot: (Math.random() - 0.5) * 6, life: 1.9, size: 28 + Math.random() * 14,
+            });
+          }
+          pPose.mood = 'befriended';
+          sPose.mood = 'befriended';
+        } else if (anim === 'volcano_fireworks') {
+          vs.shockwaves.push({ x: C.x, y: C.y, color: '#FF6B2B', maxR: 210, t: 0, dur: 0.75 });
+          vs.shockwaves.push({ x: C.x, y: C.y, color: '#FFE066', maxR: 165, t: 0, dur: 0.6 });
+          this._spawnConfetti(C.x, C.y, 55);
+          this._spawnSparkles(C.x - 110, C.y - 50, '#FFE066', 18);
+          this._spawnSparkles(C.x + 110, C.y - 50, '#FF6B6B', 18);
+          pPose.mood = 'befriended';
+          sPose.mood = 'befriended';
+        } else {
+          // Pure comic Cherry Nuke!
+          vs.shockwaves.push({ x: C.x, y: C.y, color: '#FF3E30', maxR: 220, t: 0, dur: 0.72 });
+          vs.shockwaves.push({ x: sSlot.x, y: sSlot.y, color: '#FFE066', maxR: 160, t: 0, dur: 0.58 });
+          this._spawnConfetti(C.x, C.y, 45);
+          sPose.dx = dir * 42;
+          sPose.rot = dir * 0.55;
+          sPose.mood = 'hurt';
+          if (cfg.propEmoji === '🪣' || cfg.propEmoji === '🚧') {
+            vs.flyingProps.push({
+              emoji: cfg.propEmoji, x: sSlot.x, y: sSlot.y - 30,
+              vx: dir * 165, vy: -420, rot: 0, vrot: dir * 14, life: 2.0, size: 48,
+            });
+          }
+        }
+        this._addFloater(C.x, C.y - 35, cfg.comicWord, '#D63B3B', 1.35);
+      } else {
+        sPose.dx *= Math.pow(0.12, dt);
+        sPose.rot = anim === 'cherry_nuke' ? Math.sin(t * 14) * 0.18 : sPose.rot * Math.pow(0.08, dt);
+      }
+    }
+
+    // 4. FROST FREEZE (Snow Pea / Colossan freezing rival into an Ice Cube!)
+    else if (anim === 'frost_freeze') {
+      const fireTimes = [0.45, 0.95, 1.45, 1.95];
+      if (vs.beatIdx < fireTimes.length && t >= fireTimes[vs.beatIdx]) {
+        const idx = vs.beatIdx++;
+        pPose.dx = -dir * 14;
+        audio.playPeaPop(1.25 + idx * 0.08);
+        vs.projectiles.push({
+          x0: pSlot.x + dir * 32, y0: pSlot.y,
+          x1: sSlot.x, y1: sSlot.y,
+          x: pSlot.x, y: pSlot.y,
+          t: 0, dur: 0.34, r: 14, color: '#8AE8FF', stroke: '#1B7FC4', emoji: '❄️', arc: 18,
+          onHit: () => {
+            sPose.frozen = Math.min(1, sPose.frozen + 0.32);
+            sPose.mood = 'hurt';
+            this._spawnSparkles(sSlot.x, sSlot.y, '#9EF0FF', 12);
+            if (idx === fireTimes.length - 1) {
+              sPose.frozen = 1;
+              audio.playIceFreeze();
+              vs.shockwaves.push({ x: sSlot.x, y: sSlot.y, color: '#64D8FF', maxR: 120, t: 0, dur: 0.6 });
+              this._addFloater(C.x, C.y - 34, cfg.comicWord, '#1B7FC4', 1.15);
+            }
+          },
+        });
+      }
+      pPose.dx *= Math.pow(0.03, dt);
+      if (sPose.frozen > 0.5) {
+        sPose.dx = Math.sin(t * 44) * 2.5; // shivering inside ice cube!
+      }
+    }
+
+    // 5. ICE & FIRE STEAM SAUNA (beam lock -> giant rainbow steam cloud!)
+    else if (anim === 'steam_clash') {
+      vs.beamProgress = Math.min(1, t / 1.8);
+      if (vs.beatIdx === 0 && t > 0.25) { vs.beatIdx = 1; audio.playIceFreeze(); }
+      if (vs.beatIdx === 1 && t > 1.0) { vs.beatIdx = 2; audio.playHit(4, true); }
+      if (vs.beatIdx === 2 && t > 1.95) {
+        vs.beatIdx = 3;
+        vs.beamProgress = 0;
+        audio.playMagicMix();
+        this.state.screenShake = 0.3;
+        this._spawnCloud(C.x, C.y, '#7CD8FF', '#FF9882', 190);
+        this._spawnCloud(C.x, C.y - 20, '#FFE066', '#FFB5D0', 145);
+        vs.shockwaves.push({ x: C.x, y: C.y, color: '#9AE6FF', maxR: 180, t: 0, dur: 0.7 });
+        this._addFloater(C.x, C.y - 42, cfg.comicWord, '#7B4CE2', 1.2);
+        this._spawnEmojiParticles(C.x, C.y, 'heart', 7);
+        vs.leftPose.mood = 'befriended';
+        vs.rightPose.mood = 'befriended';
+      }
+      if (t < 1.95) {
+        vs.leftPose.dx = Math.sin(t * 24) * 4;
+        vs.rightPose.dx = -Math.sin(t * 24) * 4;
+      }
+    }
+
+    // 6. SNOWBALL PARTY (Ice + Ice -> builds a cute smiling Snowman!)
+    else if (anim === 'snowball_party') {
+      const fireTimes = [0.4, 0.9, 1.4, 1.9];
+      if (vs.beatIdx < fireTimes.length && t >= fireTimes[vs.beatIdx]) {
+        const idx = vs.beatIdx++;
+        const fromL = idx % 2 === 0;
+        audio.playJellyBloop('blue');
+        vs.projectiles.push({
+          x0: fromL ? L.x + 28 : R.x - 28, y0: L.y,
+          x1: C.x, y1: C.y + 8,
+          x: fromL ? L.x : R.x, y: L.y,
+          t: 0, dur: 0.34, r: 16, color: '#FFFFFF', stroke: '#4EBDF0', arc: 48,
+          onHit: () => {
+            this._spawnSparkles(C.x, C.y, '#C4F3FF', 12);
+            vs.snowmanAlpha = Math.min(1, (idx + 1) / fireTimes.length);
+            if (idx === fireTimes.length - 1) {
+              audio.playMagicMix();
+              this._addFloater(C.x, C.y - 68, cfg.comicWord, '#1B7FC4', 1.15);
+              this._spawnConfetti(C.x, C.y, 26);
+              vs.leftPose.mood = 'befriended';
+              vs.rightPose.mood = 'befriended';
+            }
+          },
+        });
+      }
+      vs.leftPose.dy = Math.sin(t * 7) * 6;
+      vs.rightPose.dy = Math.cos(t * 7) * 6;
+    }
+
+    // 7. SOLAR ECLIPSE (Sunflower + Noctissa!)
+    else if (anim === 'solar_eclipse') {
+      vs.eclipseProgress = Math.min(1, t / 2.2);
+      if (vs.beatIdx === 0 && t > 0.2) { vs.beatIdx = 1; audio.playEclipseChime(); }
+      if (vs.beatIdx === 1 && t > 1.75) {
+        vs.beatIdx = 2;
+        audio.playStarburst();
+        vs.shockwaves.push({ x: C.x, y: C.y, color: '#FFD43B', maxR: 205, t: 0, dur: 0.8 });
+        vs.shockwaves.push({ x: C.x, y: C.y, color: '#A55CE8', maxR: 160, t: 0, dur: 0.65 });
+        this._spawnSparkles(C.x, C.y, '#FFE066', 26);
+        this._spawnSparkles(C.x, C.y, '#D3A6FF', 20);
+        this._addFloater(C.x, C.y - 52, cfg.comicWord, '#B87200', 1.25);
+        vs.leftPose.mood = 'befriended';
+        vs.rightPose.mood = 'befriended';
+      }
+      vs.leftPose.dy = Math.sin(t * 4) * -10;
+      vs.rightPose.dy = Math.sin(t * 4 + Math.PI) * -10;
+    }
+
+    // 8. DISCO PARTY (Disco Zombie + anyone!)
+    else if (anim === 'disco_party') {
+      vs.discoAlpha = Math.min(1, t / 0.55);
+      const beatTime = 0.36;
+      const expectedBeat = Math.floor(t / beatTime);
+      if (expectedBeat > vs.beatIdx && expectedBeat <= 8) {
+        vs.beatIdx = expectedBeat;
+        audio.playDiscoBeat(expectedBeat);
+        this._spawnEmojiParticles(expectedBeat % 2 === 0 ? L.x : R.x, L.y - 36, 'note', 2);
+        if (expectedBeat === 4) {
+          this._addFloater(C.x, C.y - 42, cfg.comicWord, '#A548E8', 1.2);
+          this._spawnConfetti(C.x, C.y, 26);
+        }
+      }
+      vs.leftPose.dy = Math.abs(Math.sin(t * 9)) * -18;
+      vs.leftPose.rot = Math.sin(t * 4.5) * 0.22;
+      vs.rightPose.dy = Math.abs(Math.cos(t * 9)) * -18;
+      vs.rightPose.rot = -Math.sin(t * 4.5) * 0.22;
+      vs.leftPose.mood = 'befriended';
+      vs.rightPose.mood = 'befriended';
+    }
+
+    // 9. GIANT BONK / KAIJU CLASH (Gargantuar / Cerek / Colossan!)
+    else if (anim === 'giant_bonk' || anim === 'kaiju_clash') {
+      const clashTimes = [0.75, 1.65, 2.4];
+      if (vs.beatIdx < clashTimes.length && t >= clashTimes[vs.beatIdx]) {
+        const idx = vs.beatIdx++;
+        const isFinal = idx === clashTimes.length - 1;
+        vs.leftPose.dx = 88;
+        vs.rightPose.dx = -88;
+        vs.leftPose.scale = anim === 'kaiju_clash' ? 1.38 : 1.24;
+        vs.rightPose.scale = anim === 'kaiju_clash' ? 1.38 : 1.24;
+        this.state.screenShake = isFinal ? 0.52 : 0.28;
+        audio.playGiantSlam();
+        vs.shockwaves.push({ x: C.x, y: C.y, color: cfg.fxColor, maxR: isFinal ? 200 : 125, t: 0, dur: 0.58 });
+        this._spawnSparkles(C.x, C.y, '#FFE066', isFinal ? 26 : 12);
+        if (isFinal) {
+          this._addFloater(C.x, C.y - 44, cfg.comicWord, '#C7582E', 1.3);
+          this._spawnConfetti(C.x, C.y, 32);
+        }
+      }
+      vs.leftPose.dx *= Math.pow(0.02, dt);
+      vs.rightPose.dx *= Math.pow(0.02, dt);
+      vs.leftPose.scale += (1.06 - vs.leftPose.scale) * Math.min(1, dt * 5);
+      vs.rightPose.scale += (1.06 - vs.rightPose.scale) * Math.min(1, dt * 5);
+    }
+
+    // 10. SHIELD BOUNCE / METAL CLANK (Pea Ping-Pong & Tin-Can Symphony!)
+    else if (anim === 'shield_bounce' || anim === 'metal_clank') {
+      const bounceTimes = [0.35, 0.72, 1.08, 1.44, 1.8, 2.2];
+      if (vs.beatIdx < bounceTimes.length && t >= bounceTimes[vs.beatIdx]) {
+        const idx = vs.beatIdx++;
+        if (anim === 'metal_clank') {
+          vs.leftPose.dx = 74;
+          vs.rightPose.dx = -74;
+          audio.playMetalClang(idx);
+          this._spawnEmojiParticles(C.x, C.y - 24, 'note', 2);
+          vs.shockwaves.push({ x: C.x, y: C.y, color: '#FFE066', maxR: 100, t: 0, dur: 0.42 });
+          if (idx === bounceTimes.length - 1) {
+            this._addFloater(C.x, C.y - 42, cfg.comicWord, '#1B7FC4', 1.2);
+            vs.leftPose.mood = 'befriended';
+            vs.rightPose.mood = 'befriended';
+          }
+        } else {
+          const fromL = idx % 2 === 0;
+          audio.playMetalClang(idx);
+          vs.projectiles.push({
+            x0: fromL ? L.x + 30 : R.x - 30, y0: L.y,
+            x1: fromL ? R.x - 30 : L.x + 30, y1: L.y,
+            x: fromL ? L.x : R.x, y: L.y,
+            t: 0, dur: 0.3, r: 12, color: '#7CE844', stroke: '#1F1D24', arc: 22,
+            onHit: () => {
+              const targetPose = fromL ? vs.rightPose : vs.leftPose;
+              targetPose.scale = 1.2;
+              this._spawnSparkles(fromL ? R.x : L.x, L.y, '#FFE066', 10);
+              if (idx === bounceTimes.length - 1) {
+                this._addFloater(C.x, C.y - 38, cfg.comicWord, '#1B7FC4', 1.15);
+              }
+            },
+          });
+        }
+      }
+      vs.leftPose.dx *= Math.pow(0.02, dt);
+      vs.rightPose.dx *= Math.pow(0.02, dt);
+      vs.leftPose.scale += (1 - vs.leftPose.scale) * Math.min(1, dt * 8);
+      vs.rightPose.scale += (1 - vs.rightPose.scale) * Math.min(1, dt * 8);
+    }
+
+    // 11. SUNFLOWER PHOTOSYNTHESIS / DAWN BREAK / SUN DAZZLE / TWIN PEA COMBO!
+    else if (anim === 'photosynthesis' || anim === 'dawn_break' || anim === 'sun_dazzle' || anim === 'twin_pea_combo') {
+      const burstTimes = [0.4, 0.9, 1.4, 2.0];
+      if (vs.beatIdx < burstTimes.length && t >= burstTimes[vs.beatIdx]) {
+        const idx = vs.beatIdx++;
+        audio.playKalimba(idx * 2 + 1);
+        const emoji = anim === 'twin_pea_combo' ? (idx % 2 === 0 ? '🟢' : '❄️') : '☀️';
+        vs.projectiles.push({
+          x0: pSlot.x + dir * 24, y0: pSlot.y,
+          x1: anim === 'twin_pea_combo' ? C.x : sSlot.x, y1: sSlot.y,
+          x: pSlot.x, y: pSlot.y,
+          t: 0, dur: 0.42, r: 16, color: '#FFD43B', stroke: '#E09000', emoji, arc: 42,
+          onHit: () => {
+            this._spawnSparkles(sSlot.x, sSlot.y, '#FFE066', 14);
+            if (anim === 'photosynthesis') {
+              sPose.scale = 1.15 + idx * 0.12;
+              sPose.mood = 'befriended';
+            } else if (anim === 'dawn_break') {
+              vs.flyingProps.push({
+                emoji: '🦋', x: sSlot.x, y: sSlot.y - 12,
+                vx: (Math.random() - 0.5) * 160, vy: -200 - Math.random() * 120,
+                rot: 0, vrot: 2, life: 1.8, size: 32,
+              });
+            }
+            if (idx === burstTimes.length - 1) {
+              audio.playMagicMix();
+              vs.shockwaves.push({ x: C.x, y: C.y, color: cfg.fxColor, maxR: 185, t: 0, dur: 0.7 });
+              this._addFloater(C.x, C.y - 42, cfg.comicWord, '#D68A00', 1.2);
+              this._spawnConfetti(C.x, C.y, 34);
+              pPose.mood = 'befriended';
+              sPose.mood = 'befriended';
+            }
+          },
+        });
+      }
+      pPose.rot = Math.sin(t * 6) * 0.14;
+    }
+
+    // 12. OSLO STARBURST / INK PRANK / UNDEAD BOSS / WOBBLY TUMBLE / BEAM STRUGGLE!
+    else {
+      vs.beamProgress = anim === 'beam_struggle' || anim === 'oslo_starburst' ? Math.min(1, t / 2.1) : 0;
+      const stepTimes = [0.45, 1.15, 1.95];
+      if (vs.beatIdx < stepTimes.length && t >= stepTimes[vs.beatIdx]) {
+        const idx = vs.beatIdx++;
+        const isFinal = idx === stepTimes.length - 1;
+        if (anim === 'oslo_starburst') {
+          this.state.osloAnim.pinwheelVel = 18;
+          this.state.starburstWave = 0.8;
+          if (isFinal) audio.playStarburst();
+          else audio.playKalimba(idx * 3);
+        } else if (anim === 'wobbly_tumble') {
+          vs.leftPose.dx = 80;
+          vs.rightPose.dx = -80;
+          audio.playMonsterVoice('conehead');
+        } else if (anim === 'ink_prank') {
+          audio.playMonsterVoice('ink_crown');
+          vs.flyingProps.push({
+            emoji: '👑', x: pSlot.x, y: pSlot.y - 20,
+            vx: dir * 180, vy: -260, rot: 0, vrot: dir * 9, life: 1.5, size: 34,
+          });
+        } else {
+          audio.playMagicMix();
+        }
+        vs.shockwaves.push({ x: C.x, y: C.y, color: cfg.fxColor, maxR: isFinal ? 195 : 115, t: 0, dur: 0.6 });
+        this._spawnSparkles(C.x, C.y, cfg.fxColor, isFinal ? 26 : 12);
+        if (isFinal) {
+          vs.beamProgress = 0;
+          this.state.screenShake = 0.32;
+          this._addFloater(C.x, C.y - 42, cfg.comicWord, cfg.fxColor, 1.25);
+          this._spawnConfetti(C.x, C.y, 38);
+          if (cfg.winner === 'both') {
+            vs.leftPose.mood = 'befriended';
+            vs.rightPose.mood = 'befriended';
+          } else {
+            pPose.mood = 'befriended';
+            sPose.mood = 'hurt';
+          }
+        }
+      }
+      if (anim === 'wobbly_tumble' || anim === 'undead_boss') {
+        sPose.rot = Math.sin(t * 11) * 0.35;
+        vs.leftPose.dx *= Math.pow(0.03, dt);
+        vs.rightPose.dx *= Math.pow(0.03, dt);
+      }
+    }
+
+    // Complete showdown & pop winner crown!
+    if (vs.elapsed >= vs.duration) {
+      vs.active = false;
+      vs.finished = true;
+      vs.beamProgress = 0;
+      audio.playVictory();
+      if (cfg.winner === 'left' || cfg.winner === 'both') {
+        vs.leftPose.mood = 'befriended';
+        this._spawnSparkles(L.x, L.y - 44, '#FFD43B', 16);
+      }
+      if (cfg.winner === 'right' || cfg.winner === 'both') {
+        vs.rightPose.mood = 'befriended';
+        this._spawnSparkles(R.x, R.y - 44, '#FFD43B', 16);
+      }
+    }
   }
 
   _tapXylophoneCell(px, py) {
@@ -523,8 +1445,10 @@ export class PokPokMode {
 
   update(dt) {
     const st = this.state;
+    st.lang = this.lang;
 
     // Decays & springs
+    st.screenShake = Math.max(0, st.screenShake - dt);
     st.flagWind = Math.max(0, st.flagWind - dt * 1.1);
     st.catapultPull = Math.max(0, st.catapultPull - dt * 2.5);
     st.gateFlash = Math.max(0, st.gateFlash - dt * 2.5);
@@ -541,6 +1465,9 @@ export class PokPokMode {
     st.osloAnim.pinwheelVel *= Math.pow(0.28, dt);
 
     for (let i = 0; i < 5; i++) st.netStrings[i] = Math.max(0, st.netStrings[i] - dt * 1.8);
+
+    // Update Interactive VS Showdown!
+    this._updateVsBattle(dt);
 
     // Gentle pastel music-box twinkle across lit xylophone cells!
     const anyLit = st.pinkGridCells.some(Boolean);
@@ -646,7 +1573,7 @@ export class PokPokMode {
       if (st.trails[i].life <= 0) st.trails.splice(i, 1);
     }
 
-    // Particles
+    // Particles & Floaters
     for (let i = st.particles.length - 1; i >= 0; i--) {
       const p = st.particles[i];
       p.life -= dt;
@@ -655,6 +1582,13 @@ export class PokPokMode {
       if (p.shape !== 'heart' && p.shape !== 'note') p.vy += 240 * dt;
       if (p.vrot) p.rot = (p.rot || 0) + p.vrot * dt;
       if (p.life <= 0) st.particles.splice(i, 1);
+    }
+
+    for (let i = st.floaters.length - 1; i >= 0; i--) {
+      const fl = st.floaters[i];
+      fl.life -= dt;
+      fl.y -= 44 * dt;
+      if (fl.life <= 0) st.floaters.splice(i, 1);
     }
   }
 }

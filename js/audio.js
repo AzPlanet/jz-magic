@@ -221,6 +221,47 @@ class WarmAudio {
       [440, 523.25, 659.25, 880].forEach((f, i) => {
         this._tone(f, 'triangle', 0.07, 0.45, now + i * 0.055);
       });
+    } else if (id === 'peashooter') {
+      // Crisp bubbly pea-cannon pop-pew!
+      this._tone(360, 'sine', 0.16, 0.11, now, 840);
+      this._tone(540, 'triangle', 0.11, 0.12, now + 0.09, 980);
+    } else if (id === 'sunflower') {
+      // Radiant golden sun-harp sparkle!
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        this._tone(f, 'sine', 0.08, 0.42, now + i * 0.045);
+      });
+    } else if (id === 'snow_pea') {
+      // Frosty crystalline ice chime!
+      this._tone(1174.66, 'sine', 0.1, 0.35, now);
+      this._tone(1567.98, 'triangle', 0.08, 0.4, now + 0.05);
+      this._tone(2093.0, 'sine', 0.05, 0.38, now + 0.1);
+    } else if (id === 'cherry_bomb') {
+      // Cheeky rising fuse sizzle + pop!
+      this._noise(0.16, 3200, 0.06, now, 1.8);
+      this._tone(280, 'triangle', 0.14, 0.18, now, 780);
+    } else if (id === 'conehead') {
+      // Comical hollow plastic cone boing!
+      this._tone(240, 'triangle', 0.16, 0.14, now, 340);
+      this._tone(310, 'sine', 0.12, 0.16, now + 0.09, 210);
+    } else if (id === 'buckethead') {
+      // Clanging hollow metal bucket!
+      this._tone(698.46, 'triangle', 0.13, 0.34, now);
+      this._tone(1046.5, 'sine', 0.09, 0.28, now + 0.02);
+      this._noise(0.05, 3600, 0.05, now, 4.0);
+    } else if (id === 'disco_zombie') {
+      // Funky 4-note synth-disco riff!
+      [293.66, 349.23, 440.0, 587.33].forEach((f, i) => {
+        this._tone(f, 'triangle', 0.12, 0.14, now + i * 0.065);
+      });
+    } else if (id === 'gargantuar') {
+      // Heavy comedic tuba thoom-bomp!
+      this._tone(130.81, 'triangle', 0.2, 0.22, now, 92);
+      this._tone(164.81, 'triangle', 0.15, 0.24, now + 0.12, 110);
+    } else if (id === 'oslo') {
+      // Joyful 1-2-3-4 kalimba fanfare!
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        this._tone(f, 'sine', 0.11, 0.3, now + i * 0.055);
+      });
     } else {
       // Crowned Ink-Blot giggle!
       this._tone(420, 'sine', 0.11, 0.09, now, 620);
@@ -336,6 +377,97 @@ class WarmAudio {
     const times = [0, 0.1, 0.2, 0.32, 0.46, 0.58];
     notes.forEach((f, i) => {
       this._tone(f, 'triangle', 0.13, 0.44, now + times[i]);
+    });
+  }
+
+  // ---- VS Bar Showdown Sound Effects ----
+
+  playVsStart() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Bright playful ring-side DING-DING!
+    this._tone(880, 'triangle', 0.14, 0.26, now);
+    this._tone(1318.5, 'sine', 0.09, 0.32, now);
+    this._tone(1046.5, 'triangle', 0.15, 0.36, now + 0.14);
+    this._tone(1567.98, 'sine', 0.1, 0.42, now + 0.14);
+  }
+
+  playPeaPop(pitchShift = 1) {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this._tone(340 * pitchShift, 'sine', 0.14, 0.09, now, 780 * pitchShift);
+    this._noise(0.03, 1800, 0.04, now, 2.0);
+  }
+
+  playCherryBoom() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this._tone(150, 'triangle', 0.24, 0.42, now, 36);
+    this._tone(95, 'sine', 0.22, 0.48, now, 28);
+    this._noise(0.36, 420, 0.18, now, 0.7);
+    this._noise(0.22, 1600, 0.09, now + 0.04, 1.2);
+    // Joyful cartoon starburst chimes right after boom!
+    [783.99, 1046.5, 1318.5].forEach((f, i) => {
+      this._tone(f, 'sine', 0.07, 0.34, now + 0.12 + i * 0.05);
+    });
+  }
+
+  playIceFreeze() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [1318.5, 1567.98, 2093.0, 2637.02].forEach((f, i) => {
+      this._tone(f, 'sine', 0.08, 0.36, now + i * 0.04);
+    });
+    this._noise(0.18, 4200, 0.05, now, 3.2);
+  }
+
+  playMetalClang(step = 0) {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const base = [587.33, 698.46, 783.99, 880, 1046.5][step % 5];
+    this._tone(base, 'triangle', 0.14, 0.32, now);
+    this._tone(base * 1.498, 'sine', 0.08, 0.26, now);
+    this._noise(0.05, 3400, 0.06, now, 4.5);
+  }
+
+  playDiscoBeat(step = 0) {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const groove = [293.66, 440, 349.23, 523.25, 392.0, 587.33, 440, 659.25];
+    const f = groove[step % groove.length];
+    this._tone(f, 'triangle', 0.12, 0.16, now);
+    this._tone(f * 2, 'sine', 0.05, 0.12, now + 0.02);
+    if (step % 2 === 0) this._tone(110, 'sine', 0.14, 0.12, now, 65);
+  }
+
+  playGiantSlam() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this._tone(125, 'triangle', 0.22, 0.28, now, 44);
+    this._noise(0.18, 360, 0.14, now, 0.9);
+  }
+
+  playEclipseChime() {
+    if (!this.sfxEnabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [392.0, 523.25, 659.25, 783.99, 987.77, 1318.5].forEach((f, i) => {
+      this._tone(f, 'sine', 0.08, 0.58, now + i * 0.055);
     });
   }
 }

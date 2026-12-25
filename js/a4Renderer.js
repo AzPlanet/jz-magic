@@ -6,6 +6,17 @@
 
 import { A4_W, A4_H, ZONES } from './a4Layout.js';
 import { getStickerImage } from './stickers.js';
+import { FIGHTER_META } from './vsBattles.js';
+
+// Fixed hand-drawn outer ink-dot angles around the 6 colored orbs (non-rotating, faithful to original-drawing.jpg!)
+const STATIC_ORB_DOT_ANGLES = [
+  [-1.55, 1.52],
+  [-1.48, 1.62],
+  [-2.85, 0.35],
+  [-0.65, 2.35],
+  [-2.65, 1.55],
+  [-0.45, 1.72],
+];
 
 export class A4PaperRenderer {
   constructor(canvas) {
@@ -60,7 +71,7 @@ export class A4PaperRenderer {
     ctx.scale(this.dpr, this.dpr);
     ctx.clearRect(0, 0, A4_W, A4_H);
 
-    // Subtle settling screen shake (Battle Mode hits/starbursts)
+    // Subtle settling screen shake (hits / starbursts / VS explosions)
     if (state.screenShake > 0) {
       const m = state.screenShake * 12;
       ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
@@ -75,11 +86,14 @@ export class A4PaperRenderer {
     // 3. Mid-Left: Black Checkered Catapult / Shield-Net Harp
     this._drawCheckeredNet(ctx, state, time);
 
-    // 4. Upper-Center-Left: 6 Colored Orbs Pink Card + 3x9 Grid Bar
+    // 4. Upper-Center-Left: 6 Colored Orbs Pink Card (Non-Rotating!) + 3x9 Grid Bar
     this._drawOrbCard(ctx, state, time);
 
     // 5. Top-Right: Pink Wavy Ribbon + 6 Stacked OSLO VS ○/◇ Rows
     this._drawOsloVSRows(ctx, state, time);
+
+    // 5b. Interactive VS Bar Duel Mat & Drop Sockets (Pok Pok Mode)
+    this._drawVsDuelMat(ctx, state, time);
 
     // 6. Bottom-Left: Star-Gate, Winding Black Road, 6x, 100(10/0), 60(6/0), Crowned Ink-Blot
     this._drawBottomLeftPlayground(ctx, state, time);
@@ -90,8 +104,17 @@ export class A4PaperRenderer {
     // 8. Far Lower-Right: Tall Red 1-2-3-4 Grid
     this._drawRedGrid(ctx, state, time);
 
-    // 9. Lower-Right: Tall Black 6-Rung Ladder + 6 Holographic Monster Stickers
+    // 8b. Far Upper-Right: Hand-Drawn Checkered Green PvZ Lawn Board!
+    this._drawPvzLawnCard(ctx, state, time);
+
+    // 9. Lower-Right Black Ladder + Non-VS Stickers (6 Monsters + 8 PvZ)
     this._drawStickerLadderAndStickers(ctx, state, time);
+
+    // 9b. Seated VS Duel Fighters + Bespoke Animated Showdown FX & Controls (Pok Pok Mode)
+    this._drawVsDuelActorsAndFX(ctx, state, time);
+
+    // 9c. Actively dragged sticker always floats on top of VS stage & everything else!
+    this._drawDraggedStickerTop(ctx, state, time);
 
     // 10. Active foreground gameplay FX (flying spells, timing ring, enemy projectiles, marbles, butterflies, confetti, floaters)
     this._drawForegroundFX(ctx, state, time);
@@ -327,18 +350,16 @@ export class A4PaperRenderer {
 
     ctx.restore();
 
-    // Draw the 6 Painted Orbs (rendered un-rotated so dragged orbs move freely across the whole A4!)
+    // Draw the 6 Painted Orbs — completely stationary & non-rotating (still squishable & draggable!)
     const orbs = state.orbs || oc.orbs;
-    const pointer = state.pointer || { x: 700, y: 500 };
 
     for (let i = 0; i < orbs.length; i++) {
       const o = orbs[i];
-      const bob = Math.sin(time * 2.8 + i * 0.9) * (o.dragging ? 0 : 2.5);
       const sx = 1 - (o.squash || 0) * 0.25;
       const sy = 1 + (o.squash || 0) * 0.25;
 
       ctx.save();
-      ctx.translate(o.x, o.y + bob);
+      ctx.translate(o.x, o.y);
       ctx.scale(sx, sy);
 
       // Selected Battle Mode golden glow ring
@@ -346,7 +367,7 @@ export class A4PaperRenderer {
         ctx.strokeStyle = '#F0B429';
         ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.arc(0, 0, o.r + 8 + Math.sin(time * 8) * 2, 0, Math.PI * 2);
+        ctx.arc(0, 0, o.r + 8, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -358,7 +379,7 @@ export class A4PaperRenderer {
         ctx.fill();
       }
 
-      // Rich hand-painted marker blob fill (layered slight rough circles)
+      // Rich hand-painted marker blob fill
       ctx.fillStyle = o.color;
       ctx.beginPath();
       ctx.arc(0, 0, o.r, 0, Math.PI * 2);
@@ -379,34 +400,21 @@ export class A4PaperRenderer {
       ctx.arc(0, 0, o.r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Expressive black pupil eye that gently tracks your finger in Pok Pok Mode!
-      const dx = pointer.x - o.x;
-      const dy = pointer.y - o.y;
-      const ang = Math.atan2(dy, dx);
-      const lookDist = state.mode === 'pokpok' ? Math.min(7, Math.hypot(dx, dy) / 45) : 0;
-      const blink = Math.sin(time * 0.9 + i * 2.1) > 0.965;
-
+      // Calm centered black ink pupil (no turning/swiveling!)
       ctx.fillStyle = '#1F1D24';
-      if (blink) {
-        ctx.lineWidth = 3.4;
-        ctx.beginPath();
-        ctx.moveTo(-10 + Math.cos(ang) * lookDist, Math.sin(ang) * lookDist);
-        ctx.lineTo(10 + Math.cos(ang) * lookDist, Math.sin(ang) * lookDist);
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.arc(Math.cos(ang) * lookDist, Math.sin(ang) * lookDist, 12.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(Math.cos(ang) * lookDist - 4, Math.sin(ang) * lookDist - 4, 3.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(-4, -4, 3.6, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Authentic tiny black satellite ink dots orbiting each painted orb (from crop_tl.jpg!)
+      // Authentic tiny black marker dots placed statically around each orb (non-rotating!)
       ctx.fillStyle = '#1F1D24';
-      for (let d = 0; d < 2; d++) {
-        const a = time * (o.selected ? 4.5 : 1.1) + i * 1.4 + d * Math.PI;
+      const dotAngles = STATIC_ORB_DOT_ANGLES[i] || [-1.5, 1.5];
+      for (let d = 0; d < dotAngles.length; d++) {
+        const a = dotAngles[d];
         ctx.beginPath();
         ctx.arc(Math.cos(a) * (o.r + 10), Math.sin(a) * (o.r + 10), 4.5, 0, Math.PI * 2);
         ctx.fill();
@@ -418,48 +426,54 @@ export class A4PaperRenderer {
 
   _drawOsloVSRows(ctx, state, time) {
     const rows = ZONES.osloRows;
+    const vs = state.mode === 'pokpok' ? state.vsDuel : null;
+    const vsOverlayActive = !!(vs && (vs.leftId || vs.rightId || vs.dragHighlight));
 
     ctx.save();
+    if (vsOverlayActive) {
+      ctx.globalAlpha = 0.24;
+    }
+
     // Authentic pink wavy ribbon ladder along the left side of the 6 OSLO rows!
     ctx.strokeStyle = 'rgba(232, 111, 140, 0.72)';
     ctx.lineWidth = 4.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(665, 68);
-    ctx.bezierCurveTo(612, 180, 745, 290, 742, 424);
+    ctx.moveTo(612, 68);
+    ctx.bezierCurveTo(586, 180, 668, 290, 666, 424);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(712, 68);
-    ctx.bezierCurveTo(662, 180, 795, 290, 792, 424);
+    ctx.moveTo(652, 68);
+    ctx.bezierCurveTo(628, 180, 710, 290, 706, 424);
     ctx.stroke();
 
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       const rowState = (state.osloRows && state.osloRows[i]) || {};
-      const isCurrent = state.mode === 'arena' && state.activeStageIdx === i;
+      const isCurrent = state.mode === 'arena' && state.activeStageIdx === i && !state.pvzChallenger;
       const isCleared = state.mode === 'arena' && rowState.cleared;
       const isLocked = state.mode === 'arena' && rowState.locked;
 
       ctx.save();
-      if (isLocked) ctx.globalAlpha = 0.36;
+      if (isLocked) ctx.globalAlpha *= 0.36;
 
       // Active stage warm highlighter swipe in Battle Mode!
       if (isCurrent) {
         ctx.fillStyle = 'rgba(255, 232, 138, 0.56)';
         ctx.beginPath();
-        ctx.roundRect(r.osloX - 24, r.y - 26, r.endX - r.osloX + 68, 52, 26);
+        ctx.roundRect(r.osloX - 22, r.y - 25, r.endX - r.osloX + 58, 50, 25);
         ctx.fill();
       }
 
       // Hand-drawn "O S L O" letters (each letter bounces when tapped in Pok Pok!)
       const letters = ['O', 'S', 'L', 'O'];
       const letterJumps = rowState.letterJumps || [0, 0, 0, 0];
-      ctx.font = '700 40px "Patrick Hand", "Fredoka", sans-serif';
+      ctx.font = '700 36px "Patrick Hand", "Fredoka", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = isCurrent ? '#D63B3B' : '#1F1D24';
       letters.forEach((ch, li) => {
-        const lx = r.osloX + li * 42;
+        const lx = r.osloX + li * 36;
         const jump = Math.sin((letterJumps[li] || 0) * Math.PI) * -18;
         ctx.fillText(ch, lx, r.y + jump);
       });
@@ -471,11 +485,11 @@ export class A4PaperRenderer {
 
       // Pink "VS" (and Double VS on rows 1 & 2, exact match to photo-1.jpg!)
       ctx.fillStyle = '#E86F8C';
-      ctx.font = '700 26px "Patrick Hand", "Fredoka", sans-serif';
+      ctx.font = '700 25px "Patrick Hand", "Fredoka", sans-serif';
       const vsMid = (r.lineX1 + r.lineX2) * 0.5;
       ctx.fillText('VS', vsMid - 10, r.y - 16);
       if (r.doubleVS) {
-        ctx.fillText('VS', vsMid + 16, r.y + 18);
+        ctx.fillText('VS', vsMid + 14, r.y + 18);
       }
 
       // End Symbol ○ or ◇ (in Pok Pok Mode, it's a draggable sliding wooden bead!)
@@ -493,11 +507,11 @@ export class A4PaperRenderer {
 
       if (r.symbol === '◇') {
         ctx.rotate(Math.PI / 4);
-        ctx.fillRect(-15, -15, 30, 30);
-        ctx.strokeRect(-15, -15, 30, 30);
+        ctx.fillRect(-14, -14, 28, 28);
+        ctx.strokeRect(-14, -14, 28, 28);
       } else {
         ctx.beginPath();
-        ctx.arc(0, 0, 18, 0, Math.PI * 2);
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -505,13 +519,141 @@ export class A4PaperRenderer {
       if (isCleared) {
         ctx.rotate(r.symbol === '◇' ? -Math.PI / 4 : 0);
         ctx.fillStyle = '#1F1D24';
-        ctx.font = '700 18px sans-serif';
+        ctx.font = '700 17px sans-serif';
         ctx.fillText('★', 0, 1);
       }
       ctx.restore();
 
       ctx.restore();
     }
+
+    ctx.restore();
+  }
+
+  _drawVsDuelMat(ctx, state, time) {
+    if (state.mode !== 'pokpok' || !state.vsDuel) return;
+    const vs = state.vsDuel;
+    const va = ZONES.vsArena;
+    const zh = (state.lang || 'zh') === 'zh';
+    const hasFighters = !!(vs.leftId || vs.rightId);
+
+    // Idle state: keep 6 OSLO VS rows crisp and show one compact inviting VS button at top!
+    if (!hasFighters && !vs.dragHighlight) {
+      const b = va.idleRandomBtn;
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 245, 224, 0.94)';
+      ctx.strokeStyle = '#E86F8C';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(b.x, b.y, b.w, b.h, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#1F1D24';
+      ctx.font = '700 14px "Fredoka", "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(zh ? '⚔️ 拖入VS · 🎲 随机' : '⚔️ Drop VS · 🎲 Roll', b.x + b.w / 2, b.y + b.h / 2 + 1);
+      ctx.restore();
+      return;
+    }
+
+    // Active or Drag-Hovering VS Arena Mat!
+    const bd = va.bounds;
+    ctx.save();
+
+    // Warm paper stage mat
+    ctx.fillStyle = vs.discoAlpha > 0.1
+      ? `rgba(42, 22, 74, ${0.84 * vs.discoAlpha})`
+      : 'rgba(255, 250, 240, 0.88)';
+    ctx.strokeStyle = vs.dragHighlight ? '#F0B429' : '#E86F8C';
+    ctx.lineWidth = vs.dragHighlight ? 5.2 : 4.2;
+    ctx.beginPath();
+    ctx.roundRect(bd.x, bd.y, bd.w, bd.h, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    // Disco sweeping spotlights behind fighters during Disco Party!
+    if (vs.discoAlpha > 0.05) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(bd.x + 3, bd.y + 3, bd.w - 6, bd.h - 6, 22);
+      ctx.clip();
+      const beamCols = ['rgba(255, 110, 224, 0.28)', 'rgba(98, 240, 255, 0.28)', 'rgba(255, 226, 94, 0.28)'];
+      for (let i = 0; i < 3; i++) {
+        const ang = Math.sin(time * 2.8 + i * 2.1) * 0.55;
+        ctx.fillStyle = beamCols[i];
+        ctx.beginPath();
+        ctx.moveTo(va.center.x, bd.y + 42);
+        ctx.lineTo(va.center.x + Math.sin(ang - 0.24) * 380, bd.y + bd.h);
+        ctx.lineTo(va.center.x + Math.sin(ang + 0.24) * 380, bd.y + bd.h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Left & Right Magnetic Drop Sockets
+    const drawSocket = (slot, side, fighterId) => {
+      const isHover = vs.hoverSide === side;
+      const meta = fighterId ? FIGHTER_META[fighterId] : null;
+      const pulse = (!fighterId && vs.dragHighlight) ? Math.sin(time * 8) * 4 : 0;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(slot.x, slot.y, slot.r + pulse, 0, Math.PI * 2);
+      if (isHover) {
+        ctx.fillStyle = 'rgba(255, 230, 128, 0.55)';
+      } else if (meta) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      } else {
+        ctx.fillStyle = side === 'left' ? 'rgba(217, 239, 253, 0.52)' : 'rgba(253, 231, 238, 0.52)';
+      }
+      ctx.fill();
+
+      ctx.lineWidth = isHover ? 5.5 : 3.6;
+      ctx.strokeStyle = isHover ? '#F0B429' : (meta ? meta.color : (side === 'left' ? '#1B7FC4' : '#E86F8C'));
+      if (!fighterId) ctx.setLineDash([9, 7]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (!fighterId) {
+        ctx.fillStyle = side === 'left' ? '#17669C' : '#B83D5D';
+        ctx.font = '700 15px "Fredoka", "Noto Sans SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          isHover
+            ? (zh ? '松手放入!' : 'Drop!')
+            : (zh ? (side === 'left' ? '拖入角色 A' : '拖入角色 B') : (side === 'left' ? 'Drop 1P' : 'Drop 2P')),
+          slot.x,
+          slot.y
+        );
+      }
+      ctx.restore();
+    };
+
+    drawSocket(va.leftSlot, 'left', vs.leftId);
+    drawSocket(va.rightSlot, 'right', vs.rightId);
+
+    // Center "VS" Medallion
+    const vsPulse = vs.active ? 1 + Math.sin(time * 12) * 0.12 : 1 + Math.sin(time * 3.5) * 0.05;
+    ctx.save();
+    ctx.translate(va.center.x, va.center.y);
+    ctx.scale(vsPulse, vsPulse);
+    ctx.fillStyle = vs.active ? '#FF5E5E' : '#FFE066';
+    ctx.strokeStyle = '#1F1D24';
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, 31, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = vs.active ? '#FFFFFF' : '#1F1D24';
+    ctx.font = '900 24px "Fredoka", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('VS', 0, 2);
+    ctx.restore();
 
     ctx.restore();
   }
@@ -953,6 +1095,183 @@ export class A4PaperRenderer {
     ctx.restore();
   }
 
+  _drawPvzLawnCard(ctx, state, time) {
+    const lawn = ZONES.pvzLawn;
+    const zh = (state.lang || 'zh') === 'zh';
+
+    ctx.save();
+    // Soft hand-drawn checkered PvZ green lawn base!
+    ctx.fillStyle = '#F2FAE6';
+    ctx.beginPath();
+    ctx.roundRect(lawn.x, lawn.y, lawn.w, lawn.h, 16);
+    ctx.fill();
+
+    // Alternating light/fresh green grass tiles (2 cols x 4 rows)
+    const bodyY = lawn.y + lawn.headerH;
+    const bodyH = lawn.h - lawn.headerH;
+    const colW = lawn.w / 2;
+    const rowH = bodyH / 4;
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(lawn.x + 3, bodyY, lawn.w - 6, bodyH - 3, [0, 0, 13, 13]);
+    ctx.clip();
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 2; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(134, 212, 92, 0.34)' : 'rgba(92, 184, 68, 0.24)';
+        ctx.fillRect(lawn.x + c * colW, bodyY + r * rowH, colW, rowH);
+      }
+    }
+    ctx.restore();
+
+    // Header bar ("🌿 植物 VS 僵尸")
+    ctx.fillStyle = 'rgba(72, 168, 66, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(lawn.x + 3, lawn.y + 3, lawn.w - 6, lawn.headerH - 2, [13, 13, 0, 0]);
+    ctx.fill();
+
+    // Hand-drawn green marker outline + column/row dividers
+    ctx.strokeStyle = '#3B9634';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    this._roughRect(ctx, lawn.x, lawn.y, lawn.w, lawn.h, 340, 1.3);
+    ctx.lineWidth = 2.8;
+    this._roughLine(ctx, lawn.x + 4, bodyY, lawn.x + lawn.w - 4, bodyY, 345, 0.9);
+    ctx.strokeStyle = 'rgba(59, 150, 52, 0.45)';
+    this._roughLine(ctx, lawn.x + colW, bodyY + 4, lawn.x + colW, lawn.y + lawn.h - 4, 346, 0.9);
+
+    // Tiny playful marker grass tufts along top corners
+    ctx.strokeStyle = '#3B9634';
+    ctx.lineWidth = 2.6;
+    const tuftY = lawn.y - 2;
+    this._roughLine(ctx, lawn.x + 18, tuftY, lawn.x + 12, tuftY - 9, 347, 0.6);
+    this._roughLine(ctx, lawn.x + 22, tuftY, lawn.x + 25, tuftY - 11, 348, 0.6);
+    this._roughLine(ctx, lawn.x + lawn.w - 22, tuftY, lawn.x + lawn.w - 26, tuftY - 10, 349, 0.6);
+    this._roughLine(ctx, lawn.x + lawn.w - 16, tuftY, lawn.x + lawn.w - 10, tuftY - 8, 350, 0.6);
+
+    // Header Title
+    ctx.fillStyle = '#246620';
+    ctx.font = '700 15px "Fredoka", "Noto Sans SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(zh ? '🌿 植物 · 僵尸 🧟' : '🌿 PLANTS · ZOMBIES', lawn.x + lawn.w / 2, lawn.y + lawn.headerH / 2 + 1);
+
+    ctx.restore();
+  }
+
+  _drawSingleSticker(ctx, state, st, time) {
+    const img = getStickerImage(st.id, st.mood || 'happy');
+    const r = st.r * (st.scale || 1);
+    const bob = st.dragging ? 0 : Math.sin(time * 2.5 + (st.stageIdx || 0)) * (st.isActiveOpponent ? 4.5 : 1.4);
+
+    ctx.save();
+    ctx.translate(st.x, st.y + bob);
+    ctx.rotate(st.rot || 0);
+
+    // Ally ready halo in Battle Mode!
+    if (st.allyReady) {
+      ctx.strokeStyle = '#F0B429';
+      ctx.lineWidth = 4.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 5 + Math.sin(time * 7) * 2.2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Soft lifted shadow when dragging or active opponent
+    ctx.fillStyle = st.dragging ? 'rgba(31, 29, 36, 0.24)' : 'rgba(31, 29, 36, 0.14)';
+    ctx.beginPath();
+    ctx.arc(st.dragging ? 10 : 3, st.dragging ? 14 : 4, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (img.complete) {
+      ctx.drawImage(img, -r, -r, r * 2, r * 2);
+    }
+
+    // Dynamic holographic rainbow sheen sweep across the sticker!
+    const sheenX = Math.sin(time * 1.8 + (st.stageIdx || 0)) * r * 0.7;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+    ctx.clip();
+    const grad = ctx.createLinearGradient(sheenX - r, -r, sheenX + r, r);
+    grad.addColorStop(0.32, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.28)');
+    grad.addColorStop(0.68, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.restore();
+
+    // Active Opponent HP Plate & Name Tag right above the active sticker in Battle Mode!
+    if (st.isActiveOpponent && state.mode === 'arena') {
+      const bw = 186;
+      const bh = 50;
+      const bx = -bw / 2;
+      const by = -r - 60;
+      ctx.fillStyle = 'rgba(255, 253, 246, 0.96)';
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#1F1D24';
+      ctx.font = '700 15px "Fredoka", "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${state.enemyName || ''}  ${Math.max(0, Math.round(state.enemyHp || 0))}/${state.enemyMaxHp}`, 0, by + 16);
+
+      const barX = bx + 12;
+      const barY = by + 29;
+      const barW = bw - 24;
+      const barH = 13;
+      ctx.fillStyle = '#F0E7D8';
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(barX, barY, barW, barH, 6.5);
+      ctx.fill();
+      ctx.stroke();
+
+      const pct = Math.max(0, (state.enemyHp || 0) / (state.enemyMaxHp || 1));
+      ctx.fillStyle = '#D63B3B';
+      ctx.beginPath();
+      ctx.roundRect(barX + 2, barY + 2, Math.max(0, (barW - 4) * pct), barH - 4, 4.5);
+      ctx.fill();
+    }
+
+    // Small ⚡ badge on summonable Ally Stickers!
+    if (st.allyReady) {
+      const cost = st.allyCost || 20;
+      ctx.fillStyle = '#FFFDF5';
+      ctx.strokeStyle = '#D98C00';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-26, r - 11, 52, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1F1D24';
+      ctx.font = '700 13px "Fredoka", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`⚡${cost}`, 0, r);
+    } else if (st.pvzDuelReady && !st.isActiveOpponent) {
+      ctx.fillStyle = '#FFE8EC';
+      ctx.strokeStyle = '#D63B3B';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-20, r - 10, 40, 20, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#D63B3B';
+      ctx.font = '700 12px "Fredoka", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('VS', 0, r);
+    }
+
+    ctx.restore();
+  }
+
   _drawStickerLadderAndStickers(ctx, state, time) {
     const lad = ZONES.stickerLadder;
 
@@ -973,109 +1292,390 @@ export class A4PaperRenderer {
     }
     ctx.restore();
 
-    // 2. Render all 6 Holographic Stickers (non-dragged first, dragged/active on top!)
+    // 2. Render all resting / placed Holographic Stickers (exclude actively dragged & VS-seated stickers!)
     const stickers = state.stickers || [];
-    const sorted = [...stickers].sort((a, b) => (a.zOrder || 0) - (b.zOrder || 0));
+    const sorted = [...stickers]
+      .filter((s) => !s.dragging && !s.vsSlot)
+      .sort((a, b) => (a.zOrder || 0) - (b.zOrder || 0));
 
     for (const st of sorted) {
-      const img = getStickerImage(st.id, st.mood || 'happy');
-      const r = st.r * (st.scale || 1);
-      const bob = st.dragging ? 0 : Math.sin(time * 2.5 + st.stageIdx) * (st.isActiveOpponent ? 4.5 : 1.5);
+      this._drawSingleSticker(ctx, state, st, time);
+    }
+  }
+
+  _drawDraggedStickerTop(ctx, state, time) {
+    const stickers = state.stickers || [];
+    for (const st of stickers) {
+      if (st.dragging) {
+        this._drawSingleSticker(ctx, state, st, time);
+      }
+    }
+  }
+
+  _drawVsDuelActorsAndFX(ctx, state, time) {
+    if (state.mode !== 'pokpok' || !state.vsDuel) return;
+    const vs = state.vsDuel;
+    const va = ZONES.vsArena;
+    const zh = (state.lang || 'zh') === 'zh';
+    if (!vs.leftId && !vs.rightId) return;
+
+    const L = va.leftSlot;
+    const R = va.rightSlot;
+    const C = va.center;
+    const cfg = vs.config;
+
+    ctx.save();
+
+    // 1. Center Beam Struggle (Ice+Fire / OSLO Starburst / Elemental Clash!)
+    if (vs.beamProgress > 0.02 && cfg) {
+      const bp = vs.beamProgress;
+      const wobble = Math.sin(time * 26) * 14;
+      const midX = C.x + wobble;
+      ctx.save();
+      ctx.lineCap = 'round';
+      // Left beam
+      ctx.strokeStyle = cfg.primaryColor;
+      ctx.lineWidth = 18 + bp * 10;
+      ctx.beginPath();
+      ctx.moveTo(L.x + 28, L.y);
+      ctx.lineTo(midX, C.y);
+      ctx.stroke();
+      // Right beam
+      ctx.strokeStyle = cfg.secondaryColor;
+      ctx.lineWidth = 18 + bp * 10;
+      ctx.beginPath();
+      ctx.moveTo(R.x - 28, R.y);
+      ctx.lineTo(midX, C.y);
+      ctx.stroke();
+      // Glowing white-gold core clash ball!
+      ctx.fillStyle = '#FFF9C4';
+      ctx.strokeStyle = '#F0B429';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(midX, C.y, 18 + bp * 24 + Math.sin(time * 30) * 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Solar Eclipse Corona (Sunflower + Noctissa!)
+    if (vs.eclipseProgress > 0.02) {
+      const ep = vs.eclipseProgress;
+      const sep = (1 - ep) * 70;
+      ctx.save();
+      // Radiant golden sun corona
+      const grad = ctx.createRadialGradient(C.x, C.y, 14, C.x, C.y, 76 * ep + 20);
+      grad.addColorStop(0, 'rgba(255, 240, 128, 0.92)');
+      grad.addColorStop(0.55, 'rgba(255, 190, 50, 0.45)');
+      grad.addColorStop(1, 'rgba(165, 92, 232, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(C.x, C.y, 76 * ep + 20, 0, Math.PI * 2);
+      ctx.fill();
+      // Sun disc + Moon disc aligning!
+      ctx.fillStyle = '#FFD43B';
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(C.x - sep, C.y, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3B1E66';
+      ctx.beginPath();
+      ctx.arc(C.x + sep, C.y, 30, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Cute Smiling Snowman (Snow Pea + Colossan!)
+    if (vs.snowmanAlpha > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = vs.snowmanAlpha;
+      ctx.translate(C.x, C.y + 8);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#1B7FC4';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 18, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -14, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Carrot nose & eyes
+      ctx.fillStyle = '#1F1D24';
+      ctx.beginPath();
+      ctx.arc(-6, -18, 2.5, 0, Math.PI * 2);
+      ctx.arc(6, -18, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FF7F1F';
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(14, -11);
+      ctx.lineTo(0, -9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 4. Mirror Disco Ball overhead during Disco Party!
+    if (vs.discoAlpha > 0.05) {
+      const ballY = va.bounds.y + 24 + vs.discoAlpha * 34;
+      ctx.save();
+      ctx.strokeStyle = '#E8F4FF';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(C.x, va.bounds.y);
+      ctx.lineTo(C.x, ballY - 22);
+      ctx.stroke();
+      ctx.fillStyle = '#E8F4FF';
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(C.x, ballY, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Shimmering facets
+      const facetCols = ['#FF80E5', '#64F0FF', '#FFE066', '#FFFFFF'];
+      for (let i = 0; i < 6; i++) {
+        const fx = C.x + Math.sin(time * 4 + i * 1.1) * 14;
+        const fy = ballY + Math.cos(time * 3 + i * 1.5) * 12;
+        ctx.fillStyle = facetCols[i % facetCols.length];
+        ctx.fillRect(fx - 3, fy - 3, 6, 6);
+      }
+      ctx.restore();
+    }
+
+    // 5. Render Left & Right Seated Fighters with Dynamic Poses + Ice Cube + Winner Crown!
+    const drawSeatedFighter = (fighterId, slot, pose, side) => {
+      if (!fighterId) return;
+      const meta = FIGHTER_META[fighterId] || FIGHTER_META.oslo;
+      const mood = pose.mood || (vs.active ? 'battle' : 'happy');
+      const img = getStickerImage(fighterId, mood);
+      const r = 48 * (pose.scale || 1);
+      const fx = slot.x + (pose.dx || 0);
+      const fy = slot.y + (pose.dy || 0);
 
       ctx.save();
-      ctx.translate(st.x, st.y + bob);
-      ctx.rotate(st.rot || 0);
+      ctx.translate(fx, fy);
+      ctx.rotate(pose.rot || 0);
 
-      // Ally ready halo in Battle Mode (Sparks >= 20!)
-      if (st.allyReady) {
-        ctx.strokeStyle = '#F0B429';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(0, 0, r + 6 + Math.sin(time * 7) * 2.5, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // Soft lifted shadow when dragging or active opponent
-      ctx.fillStyle = st.dragging ? 'rgba(31, 29, 36, 0.24)' : 'rgba(31, 29, 36, 0.14)';
+      // Soft shadow
+      ctx.fillStyle = 'rgba(31, 29, 36, 0.18)';
       ctx.beginPath();
-      ctx.arc(st.dragging ? 10 : 3, st.dragging ? 14 : 4, r, 0, Math.PI * 2);
+      ctx.arc(4, 7, r, 0, Math.PI * 2);
       ctx.fill();
 
       if (img.complete) {
         ctx.drawImage(img, -r, -r, r * 2, r * 2);
       }
 
-      // Dynamic holographic rainbow sheen sweep across the sticker!
-      const sheenX = Math.sin(time * 1.8 + st.stageIdx) * r * 0.7;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
-      ctx.clip();
-      const grad = ctx.createLinearGradient(sheenX - r, -r, sheenX + r, r);
-      grad.addColorStop(0.32, 'rgba(255,255,255,0)');
-      grad.addColorStop(0.5, 'rgba(255,255,255,0.28)');
-      grad.addColorStop(0.68, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(-r, -r, r * 2, r * 2);
+      // Translucent Hand-Drawn Ice Cube when frozen!
+      if (pose.frozen > 0.15) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.75, pose.frozen * 0.72);
+        ctx.fillStyle = '#B8F2FF';
+        ctx.strokeStyle = '#1B7FC4';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(-r * 1.06, -r * 1.06, r * 2.12, r * 2.12, 16);
+        ctx.fill();
+        ctx.stroke();
+        // Glossy ice slash
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.65, -r * 0.75);
+        ctx.lineTo(r * 0.25, -r * 0.1);
+        ctx.moveTo(-r * 0.35, -r * 0.78);
+        ctx.lineTo(r * 0.45, -r * 0.22);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.restore();
 
-      // Active Opponent HP Plate & Name Tag right above the active sticker in Battle Mode!
-      if (st.isActiveOpponent && state.mode === 'arena') {
-        const bw = 176;
-        const bh = 50;
-        const bx = -bw / 2;
-        const by = -r - 60;
-        ctx.fillStyle = 'rgba(255, 253, 246, 0.96)';
-        ctx.strokeStyle = '#1F1D24';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(bx, by, bw, bh, 14);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#1F1D24';
-        ctx.font = '700 15px "Fredoka", "Noto Sans SC", sans-serif';
+      // Golden Winner Crown popping above victorious fighter(s)!
+      if (vs.finished && cfg && (cfg.winner === side || cfg.winner === 'both')) {
+        const cw = vs.winnerCrown || 1;
+        ctx.save();
+        ctx.translate(fx, fy - r - 18 - Math.sin(time * 6) * 4);
+        ctx.scale(cw, cw);
+        ctx.font = '34px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`${state.enemyName || ''}  ${Math.max(0, Math.round(state.enemyHp || 0))}/${state.enemyMaxHp}`, 0, by + 16);
-
-        const barX = bx + 12;
-        const barY = by + 29;
-        const barW = bw - 24;
-        const barH = 13;
-        ctx.fillStyle = '#F0E7D8';
-        ctx.strokeStyle = '#1F1D24';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.roundRect(barX, barY, barW, barH, 6.5);
-        ctx.fill();
-        ctx.stroke();
-
-        const pct = Math.max(0, (state.enemyHp || 0) / (state.enemyMaxHp || 1));
-        ctx.fillStyle = '#D63B3B';
-        ctx.beginPath();
-        ctx.roundRect(barX + 2, barY + 2, Math.max(0, (barW - 4) * pct), barH - 4, 4.5);
-        ctx.fill();
+        ctx.fillText('👑', 0, 0);
+        ctx.restore();
       }
 
-      // Small ⚡20 badge on summonable Ally Stickers!
-      if (st.allyReady) {
-        ctx.fillStyle = '#FFE066';
-        ctx.strokeStyle = '#1F1D24';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.roundRect(-24, r - 10, 48, 22, 11);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#1F1D24';
-        ctx.font = '700 13px "Fredoka", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('⚡20', 0, r + 1);
-      }
+      // Crisp Name Pill below fighter
+      ctx.save();
+      const nameStr = zh ? meta.zhName : meta.enName;
+      ctx.font = '700 13.5px "Fredoka", "Noto Sans SC", sans-serif';
+      const nw = Math.max(76, ctx.measureText(nameStr).width + 20);
+      ctx.fillStyle = 'rgba(255, 253, 246, 0.95)';
+      ctx.strokeStyle = meta.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(slot.x - nw / 2, slot.y + 56, nw, 24, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1F1D24';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(nameStr, slot.x, slot.y + 68);
+      ctx.restore();
+    };
 
+    drawSeatedFighter(vs.leftId, L, vs.leftPose, 'left');
+    drawSeatedFighter(vs.rightId, R, vs.rightPose, 'right');
+
+    // 6. Shockwave Rings
+    for (const sw of vs.shockwaves) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - sw.t);
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 10 * (1 - sw.t) + 2;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, 16 + sw.t * sw.maxR, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
+
+    // 7. VS Projectiles (peas, flames, frost orbs, suns, snowballs!)
+    for (const p of vs.projectiles) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot || 0);
+      if (p.emoji) {
+        ctx.font = `${Math.round(p.r * 2.1)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.emoji, 0, 0);
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.stroke || '#1F1D24';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(-p.r * 0.3, -p.r * 0.3, p.r * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 8. Flying Comic Props (🚧 cone, 🪣 bucket, 🫧 bubbles, 🦋 butterflies, 👑 crown!)
+    for (const fp of vs.flyingProps) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, fp.life * 1.4);
+      ctx.translate(fp.x, fp.y);
+      ctx.rotate(fp.rot);
+      ctx.font = `${Math.round(fp.size || 38)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fp.emoji, 0, 0);
+      ctx.restore();
+    }
+
+    // 9. Comic Combo Title & Subtitle Banner at top of VS Mat!
+    if (cfg) {
+      const bx = va.banner.x;
+      const by = va.banner.y;
+      ctx.save();
+      ctx.font = '700 19px "Fredoka", "Noto Sans SC", sans-serif';
+      const titleW = ctx.measureText(cfg.title).width;
+      ctx.font = '600 12.5px "Fredoka", "Noto Sans SC", sans-serif';
+      const subW = ctx.measureText(cfg.subtitle).width;
+      const tw = Math.min(va.bounds.w - 20, Math.max(300, titleW + 48, subW + 58));
+      ctx.fillStyle = '#FFF4C2';
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(bx - tw / 2, by - 26, tw, 56, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#1F1D24';
+      ctx.font = '700 19px "Fredoka", "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cfg.title, bx, by - 7);
+
+      ctx.font = '600 12.5px "Fredoka", "Noto Sans SC", sans-serif';
+      ctx.fillStyle = '#575162';
+      ctx.fillText(cfg.subtitle, bx, by + 16);
+      ctx.restore();
+    } else {
+      // Waiting for 2nd fighter banner + quick "OSLO 应战" pill!
+      const emptySide = vs.leftId ? 'right' : 'left';
+      const emptyPos = emptySide === 'left' ? L : R;
+      const bx = va.banner.x;
+      const by = va.banner.y - 6;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 248, 224, 0.96)';
+      ctx.strokeStyle = '#E86F8C';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(bx - 190, by - 18, 380, 36, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1F1D24';
+      ctx.font = '700 15px "Fredoka", "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(zh ? '✨ 再拖入第 2 位角色立刻开打！' : '✨ Drop a 2nd character to battle!', bx, by);
+
+      // Quick "OSLO 应战" button right below empty slot
+      const obx = emptyPos.x - va.osloJoinBtnW / 2;
+      const oby = emptyPos.y + emptyPos.r + 12;
+      ctx.fillStyle = '#FFE066';
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(obx, oby, va.osloJoinBtnW, va.osloJoinBtnH, 15);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1F1D24';
+      ctx.font = '700 13px "Fredoka", "Noto Sans SC", sans-serif';
+      ctx.fillText(zh ? '⭐ OSLO 应战' : '⭐ Add OSLO', emptyPos.x, oby + va.osloJoinBtnH / 2 + 1);
+      ctx.restore();
+    }
+
+    // 10. Tactile Action Pills along the bottom of the VS Mat!
+    const drawPill = (rect, label, bg, fg = '#1F1D24') => {
+      ctx.save();
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = fg;
+      ctx.font = '700 14px "Fredoka", "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
+      ctx.restore();
+    };
+
+    if (vs.leftId && vs.rightId) {
+      drawPill(va.btnReplay, zh ? '🔄 再战' : '🔄 Replay', '#FFE066');
+      drawPill(va.btnRandom, zh ? '🎲 随机' : '🎲 Random', '#D9EFFD');
+      drawPill(va.btnClear,  zh ? '✖ 清空' : '✖ Clear',  '#FDE7EE');
+    } else {
+      drawPill(va.btnRandom, zh ? '🎲 随机' : '🎲 Random', '#D9EFFD');
+      drawPill(va.btnClear,  zh ? '✖ 清空' : '✖ Clear',  '#FDE7EE');
+    }
+
+    ctx.restore();
   }
 
   _drawForegroundFX(ctx, state, time) {

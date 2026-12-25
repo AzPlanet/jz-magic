@@ -6,6 +6,7 @@
  */
 
 import { STAGES } from './data.js';
+import { ALL_STICKER_IDS } from './vsBattles.js';
 import { getStickerImage } from './stickers.js';
 import { audio } from './audio.js';
 import { A4PaperRenderer } from './a4Renderer.js';
@@ -25,7 +26,7 @@ const UI_TEXT = {
     cozy: '温柔',
     hero: '勇者',
     langBtn: 'EN',
-    pokpokHint: '✨ 戳一戳、弹拨黑网、拖动彩球混色、撕下贴纸一起玩吧！',
+    pokpokHint: '✨ 把右上「植物/僵尸」和「怪兽贴纸」拖进 VS 栏对战，不同组合有惊喜特效！',
     portraitTip: '📱 横屏或使用 iPad 体验完整 A4 画纸魔法！',
   },
   en: {
@@ -38,7 +39,7 @@ const UI_TEXT = {
     cozy: 'Cozy',
     hero: 'Hero',
     langBtn: '中文',
-    pokpokHint: '✨ Poke, strum the net, drag orbs to mix, & peel stickers to play!',
+    pokpokHint: '✨ Drag Plants, Zombies & Monsters into the VS bar for unique combo showdowns!',
     portraitTip: '📱 Rotate to landscape or play on iPad for full A4 paper magic!',
   },
 };
@@ -50,19 +51,18 @@ class OsloA4App {
     this.difficulty = this.save.difficulty || 'cozy';
     this.xrayLevel = 0; // 0 = off, 1 = soft trace, 2 = full photo
 
-    // Preload all sticker moods so Frame 1 renders crisp immediately
-    for (const s of STAGES) {
-      getStickerImage(s.id, 'happy');
-      getStickerImage(s.id, 'battle');
-      getStickerImage(s.id, 'befriended');
-      getStickerImage(s.id, 'hurt');
+    // Preload all 16 sticker moods (6 Monsters + 8 PvZ + OSLO + Ink-Blot) so Frame 1 renders crisp!
+    for (const id of ALL_STICKER_IDS) {
+      getStickerImage(id, 'happy');
+      getStickerImage(id, 'battle');
+      getStickerImage(id, 'befriended');
+      getStickerImage(id, 'hurt');
     }
-    getStickerImage('ink_crown', 'befriended');
 
     this.canvas = document.getElementById('a4-canvas');
     this.sheet = document.getElementById('a4-sheet');
     this.renderer = new A4PaperRenderer(this.canvas);
-    this.pokpok = new PokPokMode();
+    this.pokpok = new PokPokMode(this);
     this.arena = new ArenaMode(this);
 
     const urlMode = new URLSearchParams(window.location.search).get('mode');
@@ -246,6 +246,7 @@ class OsloA4App {
       if (dict[k]) el.textContent = dict[k];
     });
     this._syncToolbar();
+    this.pokpok.refreshLanguage();
     this.arena.refreshLanguage();
   }
 
