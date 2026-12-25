@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>OSLO · 纸上魔法 A4 玩具屋 &amp; 魔法对战 | JZ-MAGIC</title>
+  <meta name="description" content="严格忠实于一张手绘 A4 画作的 1:1 空间布局：支持「Pok Pok 风格幼儿奇趣玩具屋」与「一屏完成全部玩法的 A4 纸上魔法对战」双模式，专为 iPad 与桌面端一屏体验打造。" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@500;700;900&family=Patrick+Hand&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- Single-Screen Locked Sunlit Marble Tabletop (Zero Scroll, iPad-First!) -->
+  <div class="desk-stage" id="desk-stage">
+    <!-- Minimal Pok Pok Style Floating Desk Bar -->
+    <header class="desk-toolbar" role="banner">
+      <!-- Dual-Version Mode Switcher -->
+      <nav class="mode-switcher" role="tablist" aria-label="Game Version Switcher">
+        <button id="btn-mode-pokpok" class="mode-tab active" role="tab" aria-selected="true" type="button">
+          <span class="tab-emoji">🧸</span>
+          <span class="tab-text" data-i18n="modePokPok">幼儿奇趣版 · Pok Pok</span>
+        </button>
+        <button id="btn-mode-arena" class="mode-tab" role="tab" aria-selected="false" type="button">
+          <span class="tab-emoji">⚔️</span>
+          <span class="tab-text" data-i18n="modeArena">魔法对战版 · A4 Arena</span>
+        </button>
+      </nav>
+
+      <!-- Tactile Utility Tokens -->
+      <div class="desk-tools">
+        <button id="btn-tidy" class="tool-pill" type="button" title="Tidy stickers & orbs">
+          <span>🧹</span>
+          <span class="tool-label" data-i18n="tidyBtn">归位</span>
+        </button>
+        <button id="btn-difficulty" class="tool-pill pill-cozy hidden" type="button" title="Toggle Cozy / Hero">
+          <span id="diff-emoji">🌤️</span>
+          <span class="tool-label" id="diff-label">温柔</span>
+        </button>
+        <button id="btn-xray" class="tool-pill" type="button" aria-pressed="false" title="Overlay Original Drawing">
+          <span>🖼️</span>
+          <span class="tool-label" data-i18n="xrayBtn">原画透视</span>
+        </button>
+        <button id="btn-sfx" class="tool-pill pill-icon-only" type="button" aria-pressed="true" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-bgm" class="tool-pill pill-icon-only" type="button" aria-pressed="false" aria-label="Toggle Music">🎵</button>
+        <button id="btn-lang" class="tool-pill pill-lang" type="button">EN</button>
+      </div>
+    </header>
+
+    <!-- The Exact 297:210 Landscape A4 Paper Sheet (Locked Inside 1 Viewport!) -->
+    <main class="a4-sheet" id="a4-sheet" aria-label="Interactive A4 Magic Paper">
+      <!-- Authentic torn left notch matching photo-1.jpg -->
+      <div class="a4-torn-notch" aria-hidden="true"></div>
+
+      <!-- Optional 1:1 X-Ray Original Drawing Photo Underlay/Overlay -->
+      <img
+        id="xray-photo"
+        class="xray-photo"
+        src="./assets/original-drawing.jpg"
+        alt="Original hand-drawn A4 painting"
+        draggable="false"
+      />
+
+      <!-- Unified High-DPI Interactive A4 Canvas (1400 x 990 logical coordinates) -->
+      <canvas id="a4-canvas" aria-label="OSLO Paper Magic Interactive A4 Canvas"></canvas>
+
+      <!-- Gentle First-Touch Pok Pok Whisper (auto-hides on first interaction!) -->
+      <div id="pokpok-whisper" class="pokpok-whisper" aria-live="polite">
+        <span data-i18n="pokpokHint">✨ 戳一戳、弹拨黑网、拖动彩球混色、撕下贴纸一起玩吧！</span>
+      </div>
+
+      <!-- Slim Single-Line Guidance Banner (Battle Mode Only, docked gently at top edge) -->
+      <div id="arena-hud-banner" class="arena-hud-banner hidden" role="status" aria-live="polite">
+        <span class="banner-dot"></span>
+        <span id="arena-banner-text">选 2 颗彩球 → 点红格 1-4 瞄准发射！</span>
+      </div>
+
+      <!-- Compact In-Sheet Result Card (Battle Mode Victory / Finale / Defeat — stays inside A4!) -->
+      <div id="sheet-overlay" class="sheet-overlay hidden" role="dialog" aria-modal="true">
+        <div class="sheet-modal-card" id="sheet-modal-card">
+          <div id="sheet-modal-body"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Portrait Phone Gentle Orientation Tip (hidden on landscape & desktop/iPad!) -->
+    <div class="portrait-tip" aria-hidden="true">
+      <span data-i18n="portraitTip">📱 横屏或使用 iPad 体验完整 A4 画纸魔法！</span>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
