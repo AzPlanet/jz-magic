@@ -80,6 +80,9 @@ export class A4PaperRenderer {
     // 1. Background watercolor clouds / finger trails / aurora wash
     this._drawBackgroundFX(ctx, state, time);
 
+    // 1b. Full-page fantastical VS World Magic backdrop (night sky, rainbow arch, aurora, disco spotlights, comic cracks, paint splatters!)
+    this._drawWorldMagicFX(ctx, state, time, 'back');
+
     // 2. Top-Left: Pink Oslo Cross Flag
     this._drawOsloFlag(ctx, state, time);
 
@@ -115,6 +118,9 @@ export class A4PaperRenderer {
 
     // 9c. Actively dragged sticker always floats on top of VS stage & everything else!
     this._drawDraggedStickerTop(ctx, state, time);
+
+    // 9d. Full-page fantastical VS World Magic foreground (snowflakes, soda bubbles, fireworks, bottom blooming flowers, shooting stars!)
+    this._drawWorldMagicFX(ctx, state, time, 'front');
 
     // 10. Active foreground gameplay FX (flying spells, timing ring, enemy projectiles, marbles, butterflies, confetti, floaters)
     this._drawForegroundFX(ctx, state, time);
@@ -180,6 +186,295 @@ export class A4PaperRenderer {
       });
       ctx.restore();
     }
+  }
+
+  _drawWorldMagicFX(ctx, state, time, layer) {
+    const wf = state.mode === 'pokpok' && state.vsDuel ? state.vsDuel.worldFx : null;
+    if (!wf || !wf.type || wf.alpha < 0.02) return;
+    const a = wf.alpha;
+    const type = wf.type;
+    const t = wf.timer || 0;
+
+    ctx.save();
+
+    if (layer === 'back') {
+      // 1. Starry Eclipse Night / Cosmic Galaxy Backdrop
+      if (type === 'eclipse_night' || type === 'galaxy_portal') {
+        const grad = ctx.createRadialGradient(894, 240, 60, 700, 495, 920);
+        grad.addColorStop(0, type === 'galaxy_portal' ? `rgba(56, 36, 122, ${0.38 * a})` : `rgba(26, 18, 66, ${0.42 * a})`);
+        grad.addColorStop(1, `rgba(18, 14, 48, ${0.26 * a})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, A4_W, A4_H);
+        // Twinkling constellation stars across entire A4 paper
+        for (const st of wf.items) {
+          if (st.shooting) continue;
+          const tw = 0.45 + Math.sin(time * 5 + st.twinkle) * 0.45;
+          ctx.fillStyle = `rgba(255, 238, 150, ${tw * a})`;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 2. Nordic Northern Lights Aurora + Giant 7-Color Rainbow Arch across the whole A4!
+      else if (type === 'aurora_rainbow') {
+        // Waving aurora curtains across top of paper
+        const aurCols = ['rgba(68, 224, 210, 0.22)', 'rgba(132, 235, 130, 0.2)', 'rgba(236, 118, 212, 0.18)'];
+        aurCols.forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.globalAlpha = a;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          for (let x = 0; x <= A4_W; x += 140) {
+            const y = 210 + i * 65 + Math.sin(x * 0.006 + time * 2.4 + i) * 48;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(A4_W, 0);
+          ctx.closePath();
+          ctx.fill();
+        });
+        // Giant 7-color hand-drawn rainbow arch spanning the A4 paper!
+        const rCols = ['#FF6B6B', '#FFA64D', '#FFE066', '#6BD968', '#52C4F5', '#7B7CFF', '#D580FF'];
+        ctx.globalAlpha = a * 0.34;
+        ctx.lineCap = 'round';
+        rCols.forEach((col, idx) => {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 18;
+          ctx.beginPath();
+          ctx.arc(700, 960, 740 - idx * 20, Math.PI * 1.04, Math.PI * 1.96);
+          ctx.stroke();
+        });
+      }
+
+      // 3. Full-Page 70s Neon Disco Club (5 Sweeping Spotlights + Pulsing Dance Floor!)
+      else if (type === 'disco_club') {
+        ctx.fillStyle = `rgba(38, 18, 72, ${0.34 * a})`;
+        ctx.fillRect(0, 0, A4_W, A4_H);
+        const spotCols = ['rgba(255, 102, 224, 0.24)', 'rgba(92, 240, 255, 0.24)', 'rgba(255, 226, 92, 0.24)', 'rgba(124, 255, 132, 0.22)', 'rgba(176, 128, 255, 0.24)'];
+        for (let i = 0; i < 5; i++) {
+          const sx = 140 + i * 280;
+          const sway = Math.sin(time * 2.8 + i * 1.3) * 240;
+          ctx.fillStyle = spotCols[i];
+          ctx.globalAlpha = a;
+          ctx.beginPath();
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx + sway - 130, A4_H);
+          ctx.lineTo(sx + sway + 130, A4_H);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Pulsing neon checkerboard floor strip along bottom edge
+        const tileCols = ['#FF6BE0', '#64F0FF', '#FFE066', '#8AFF80'];
+        const pulseStep = Math.floor(time * 3);
+        ctx.globalAlpha = a * 0.28;
+        for (let col = 0; col < 14; col++) {
+          ctx.fillStyle = tileCols[(col + pulseStep) % tileCols.length];
+          ctx.fillRect(col * 100 + 6, A4_H - 64, 88, 52);
+        }
+      }
+
+      // 4. Golden Sun Garden God-Rays across entire paper
+      else if (type === 'sun_garden') {
+        ctx.globalAlpha = a * 0.24;
+        for (let i = 0; i < 9; i++) {
+          const ang = -0.75 + i * 0.19 + Math.sin(time * 1.2) * 0.04;
+          ctx.fillStyle = i % 2 === 0 ? '#FFE066' : '#FFF3B0';
+          ctx.beginPath();
+          ctx.moveTo(894, 0);
+          ctx.lineTo(894 + Math.sin(ang - 0.06) * 1200, 1050);
+          ctx.lineTo(894 + Math.sin(ang + 0.06) * 1200, 1050);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // 5. Night Fireworks Festival Sky Wash
+      else if (type === 'fireworks_sky') {
+        ctx.fillStyle = `rgba(28, 18, 52, ${0.34 * a})`;
+        ctx.fillRect(0, 0, A4_W, A4_H);
+      }
+
+      // 6. Full-Page Comic Speed-Lines Boom!
+      else if (type === 'comic_boom' && t > 1.4 && t < 3.1) {
+        const peak = Math.sin(Math.min(1, (t - 1.4) / 1.7) * Math.PI);
+        ctx.globalAlpha = peak * 0.34;
+        ctx.strokeStyle = '#FF5733';
+        ctx.lineWidth = 6;
+        for (let i = 0; i < 28; i++) {
+          const ang = (Math.PI * 2 * i) / 28 + Math.sin(time * 8) * 0.03;
+          ctx.beginPath();
+          ctx.moveTo(894 + Math.cos(ang) * 240, 240 + Math.sin(ang) * 240);
+          ctx.lineTo(894 + Math.cos(ang) * 1250, 240 + Math.sin(ang) * 1250);
+          ctx.stroke();
+        }
+      }
+
+      // 7. Sweeping Golden Musical Symphony Staff Ribbons across the whole A4!
+      else if (type === 'symphony_waves') {
+        ctx.globalAlpha = a * 0.32;
+        ctx.strokeStyle = '#E86F8C';
+        ctx.lineWidth = 3;
+        for (let s = 0; s < 5; s++) {
+          ctx.beginPath();
+          for (let x = 0; x <= A4_W; x += 60) {
+            const y = 390 + s * 16 + Math.sin(x * 0.008 + time * 3) * 42;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      }
+
+      // 8. Colorful Watercolor Marker Paint Splatters across the A4 paper!
+      else if (type === 'paint_splatter') {
+        for (const sp of wf.items) {
+          if (t < sp.delay) continue;
+          const pop = Math.min(1, (t - sp.delay) * 5);
+          ctx.save();
+          ctx.globalAlpha = a * 0.36 * pop;
+          ctx.fillStyle = sp.color;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r * pop, 0, Math.PI * 2);
+          ctx.fill();
+          for (let d = 0; d < 5; d++) {
+            const da = sp.seed + d * 1.25;
+            ctx.beginPath();
+            ctx.arc(sp.x + Math.cos(da) * sp.r * 1.35 * pop, sp.y + Math.sin(da) * sp.r * 1.35 * pop, sp.r * 0.28 * pop, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      // 9. Seismic Quake Lightning Cracks across the paper!
+      else if (type === 'seismic_quake') {
+        ctx.globalAlpha = a * 0.32;
+        ctx.strokeStyle = '#C7582E';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        for (const cr of wf.items) {
+          const grow = Math.min(1, t * 1.2);
+          ctx.beginPath();
+          ctx.moveTo(894, 240);
+          const midR = cr.len * 0.5 * grow;
+          const endR = cr.len * grow;
+          ctx.lineTo(894 + Math.cos(cr.angle + 0.12) * midR, 240 + Math.sin(cr.angle + 0.12) * midR);
+          ctx.lineTo(894 + Math.cos(cr.angle - 0.08) * endR, 240 + Math.sin(cr.angle - 0.08) * endR);
+          ctx.stroke();
+        }
+      }
+    } else {
+      // ==== FOREGROUND LAYER (floats vividly across entire 1400x990 A4 sheet!) ====
+
+      // 1. Falling Blizzard Snowflakes + Frosted Corners
+      if (type === 'blizzard_snow') {
+        ctx.globalAlpha = a * 0.85;
+        for (const s of wf.items) {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = '#64C8F5';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // 2. Rising Iridescent Cherry Soda Bubbles across the whole A4!
+      else if (type === 'soda_bubbles') {
+        for (const b of wf.items) {
+          ctx.save();
+          ctx.globalAlpha = a * 0.62;
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = a * 0.88;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, b.r * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // 3. Sprouting Blooming Sun Garden Flowers along bottom of A4!
+      else if (type === 'sun_garden') {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        for (const fl of wf.items) {
+          if (t < fl.delay) continue;
+          const grow = Math.min(1, (t - fl.delay) * 3.5);
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(fl.x, fl.y);
+          ctx.scale(grow, grow);
+          ctx.rotate(Math.sin(time * 3 + fl.x) * 0.1);
+          ctx.font = `${Math.round(fl.size)}px sans-serif`;
+          ctx.fillText(fl.emoji, 0, 0);
+          ctx.restore();
+        }
+      }
+
+      // 4. Shooting Stars streaking across the whole A4 paper!
+      else if (type === 'eclipse_night' || type === 'galaxy_portal') {
+        ctx.lineCap = 'round';
+        for (const st of wf.items) {
+          if (!st.shooting) continue;
+          ctx.strokeStyle = `rgba(255, 240, 150, ${0.82 * a})`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.y);
+          ctx.lineTo(st.x - st.vx * 0.14, st.y - st.vy * 0.14);
+          ctx.stroke();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 5. Blooming Hand-Drawn Night Fireworks across the whole A4!
+      else if (type === 'fireworks_sky') {
+        for (const fw of wf.items) {
+          const lt = (t - fw.delay) % 2.1;
+          if (t < fw.delay || lt > 1.25) continue;
+          const p = lt / 1.25;
+          const r = fw.maxR * Math.sin(p * Math.PI * 0.65);
+          ctx.save();
+          ctx.globalAlpha = (1 - p) * a * 0.92;
+          ctx.strokeStyle = fw.color;
+          ctx.lineWidth = 4.2;
+          ctx.lineCap = 'round';
+          for (let ray = 0; ray < 12; ray++) {
+            const ang = (Math.PI * 2 * ray) / 12;
+            ctx.beginPath();
+            ctx.moveTo(fw.x + Math.cos(ang) * r * 0.35, fw.y + Math.sin(ang) * r * 0.35);
+            ctx.lineTo(fw.x + Math.cos(ang) * r, fw.y + Math.sin(ang) * r);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      // 6. Floating Musical Symphony Notes!
+      else if (type === 'symphony_waves') {
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const n of wf.items) {
+          ctx.save();
+          ctx.globalAlpha = a * 0.85;
+          ctx.font = '30px sans-serif';
+          ctx.fillText(n.emoji, n.x, n.y + Math.sin(time * 4 + n.phase) * 28);
+          ctx.restore();
+        }
+      }
+    }
+
+    ctx.restore();
   }
 
   _drawOsloFlag(ctx, state, time) {
@@ -1448,7 +1743,103 @@ export class A4PaperRenderer {
       ctx.restore();
     }
 
-    // 5. Render Left & Right Seated Fighters with Dynamic Poses + Ice Cube + Winner Crown!
+    // 4b. Blazing Cartoon Torchwood Stump (Peashooter + Magos Easter Egg!)
+    if (vs.torchwoodAlpha > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = vs.torchwoodAlpha;
+      ctx.translate(C.x, C.y + 8);
+      // Glowing fire aura
+      const fg = ctx.createRadialGradient(0, -18, 6, 0, -14, 48);
+      fg.addColorStop(0, 'rgba(255, 240, 120, 0.95)');
+      fg.addColorStop(0.55, 'rgba(255, 110, 30, 0.65)');
+      fg.addColorStop(1, 'rgba(255, 80, 20, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(0, -14, 48, 0, Math.PI * 2);
+      ctx.fill();
+      // Dancing flames on top of stump
+      const flH = 26 + Math.sin(time * 18) * 6;
+      ctx.fillStyle = '#FF5722';
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-22, -6);
+      ctx.quadraticCurveTo(-24, -flH, -8, -flH - 12);
+      ctx.quadraticCurveTo(0, -flH - 22, 10, -flH - 8);
+      ctx.quadraticCurveTo(26, -flH, 22, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFE066';
+      ctx.beginPath();
+      ctx.moveTo(-12, -8);
+      ctx.quadraticCurveTo(0, -flH - 8, 12, -8);
+      ctx.closePath();
+      ctx.fill();
+      // Sturdy wooden Torchwood trunk with fierce cute eyes
+      ctx.fillStyle = '#8C5228';
+      ctx.strokeStyle = '#1F1D24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-24, -10, 48, 36, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFE066';
+      ctx.beginPath();
+      ctx.arc(-8, 6, 4, 0, Math.PI * 2);
+      ctx.arc(8, 6, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 4c. Twin Spinning Galaxy Portals (Grimlord Portal Warp!)
+    if (vs.portals && vs.portals.length > 0) {
+      for (const pt of vs.portals) {
+        if (pt.alpha <= 0.02) continue;
+        ctx.save();
+        ctx.globalAlpha = pt.alpha;
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(time * 5);
+        const pg = ctx.createRadialGradient(0, 0, 4, 0, 0, pt.r);
+        pg.addColorStop(0, '#FFFFFF');
+        pg.addColorStop(0.5, pt.color);
+        pg.addColorStop(1, 'rgba(30, 16, 72, 0)');
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.arc(0, 0, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, pt.r * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+
+    // 4d. Prismatic Mirror Reflection Laser Segments (Sunflower + Buckethead/Knight!)
+    if (vs.laserSegments && vs.laserSegments.length > 0) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const seg of vs.laserSegments) {
+        const la = Math.max(0, seg.life / seg.maxLife);
+        ctx.globalAlpha = la;
+        ctx.strokeStyle = seg.color;
+        ctx.lineWidth = 14 * la + 4;
+        ctx.beginPath();
+        ctx.moveTo(seg.x1, seg.y1);
+        ctx.lineTo(seg.x2, seg.y2);
+        ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 4 * la + 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 5. Render Left & Right Seated Fighters with Dynamic Poses + 9 Bespoke Loser Gags + Sole Winner Crown!
     const drawSeatedFighter = (fighterId, slot, pose, side) => {
       if (!fighterId) return;
       const meta = FIGHTER_META[fighterId] || FIGHTER_META.oslo;
@@ -1472,18 +1863,20 @@ export class A4PaperRenderer {
         ctx.drawImage(img, -r, -r, r * 2, r * 2);
       }
 
-      // Translucent Hand-Drawn Ice Cube when frozen!
-      if (pose.frozen > 0.15) {
+      // ---- BESPOKE LOSER COMIC GAGS ----
+      const gag = pose.gag;
+
+      // (a) Ice Cube Freeze!
+      if (pose.frozen > 0.15 || gag === 'frozen') {
         ctx.save();
-        ctx.globalAlpha = Math.min(0.75, pose.frozen * 0.72);
+        ctx.globalAlpha = Math.min(0.76, Math.max(pose.frozen || 0, gag === 'frozen' ? 0.76 : 0));
         ctx.fillStyle = '#B8F2FF';
         ctx.strokeStyle = '#1B7FC4';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.roundRect(-r * 1.06, -r * 1.06, r * 2.12, r * 2.12, 16);
+        ctx.roundRect(-r * 1.08, -r * 1.08, r * 2.16, r * 2.16, 16);
         ctx.fill();
         ctx.stroke();
-        // Glossy ice slash
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 5;
         ctx.beginPath();
@@ -1495,29 +1888,119 @@ export class A4PaperRenderer {
         ctx.restore();
       }
 
+      // (b) Giant Floating Iridescent Pink Soda Bubble!
+      if (gag === 'bubbled') {
+        ctx.save();
+        const br = r * 1.24;
+        ctx.fillStyle = 'rgba(255, 166, 208, 0.34)';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, br, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#7CE8FF';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, br - 3, 0.3, 2.2);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.beginPath();
+        ctx.ellipse(-br * 0.36, -br * 0.36, br * 0.24, br * 0.14, -0.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // (c) Playful Paint / Ink Splatters!
+      if (gag === 'inked') {
+        ctx.save();
+        const splats = [
+          { x: -18, y: -12, rad: 12, c: '#E54848' },
+          { x: 20, y: 10, rad: 14, c: '#1F1D24' },
+          { x: -8, y: 20, rad: 10, c: '#1B7FC4' },
+          { x: 14, y: -22, rad: 9, c: '#F4B400' },
+        ];
+        ctx.globalAlpha = 0.85;
+        for (const sp of splats) {
+          ctx.fillStyle = sp.c;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       ctx.restore();
 
-      // Golden Winner Crown popping above victorious fighter(s)!
-      if (vs.finished && cfg && (cfg.winner === side || cfg.winner === 'both')) {
+      // Overhead Comic Gag Overlays (unrotated for crisp legibility!)
+      if (gag === 'dizzy' || gag === 'knocked') {
+        ctx.save();
+        ctx.font = '22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let k = 0; k < 3; k++) {
+          const ang = time * 5.2 + (k * Math.PI * 2) / 3;
+          ctx.fillText('⭐', fx + Math.cos(ang) * 32, fy - r - 8 + Math.sin(ang) * 9);
+        }
+        ctx.restore();
+      } else if (gag === 'flower_hat') {
+        ctx.save();
+        ctx.font = '32px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🌻', fx, fy - r - 8 + Math.sin(time * 4) * 3);
+        ctx.font = '20px sans-serif';
+        ctx.fillText('🌸', fx - 24, fy - r + 4);
+        ctx.fillText('🌼', fx + 24, fy - r + 4);
+        ctx.restore();
+      } else if (gag === 'singed') {
+        ctx.save();
+        ctx.font = '26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const drift = (time * 28) % 24;
+        ctx.globalAlpha = 1 - drift / 28;
+        ctx.fillText('💨', fx + Math.sin(time * 6) * 8, fy - r - 8 - drift);
+        ctx.restore();
+      } else if (gag === 'starstruck') {
+        ctx.save();
+        ctx.font = '22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('✨', fx - r * 0.85, fy - r * 0.65 + Math.sin(time * 6) * 5);
+        ctx.fillText('🎵', fx + r * 0.85, fy - r * 0.55 + Math.cos(time * 6) * 5);
+        ctx.restore();
+      } else if (gag === 'shrunk') {
+        ctx.save();
+        ctx.fillStyle = '#7B8FFF';
+        ctx.font = '700 13px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('MINI ✨', fx, fy - r - 12);
+        ctx.restore();
+      }
+
+      // Sole Decisive Winner Golden Crown + WIN Pill! (ZERO ties!)
+      if (vs.finished && cfg && cfg.winner === side) {
         const cw = vs.winnerCrown || 1;
         ctx.save();
-        ctx.translate(fx, fy - r - 18 - Math.sin(time * 6) * 4);
+        ctx.translate(fx, fy - r - 22 - Math.sin(time * 6) * 4);
         ctx.scale(cw, cw);
-        ctx.font = '34px sans-serif';
+        ctx.font = '36px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('👑', 0, 0);
         ctx.restore();
       }
 
-      // Crisp Name Pill below fighter
+      // Crisp Name Pill below fighter (gold WIN highlight for sole winner!)
       ctx.save();
-      const nameStr = zh ? meta.zhName : meta.enName;
+      const isWinner = vs.finished && cfg && cfg.winner === side;
+      const nameStr = isWinner ? `🏆 ${zh ? meta.zhName : meta.enName}` : (zh ? meta.zhName : meta.enName);
       ctx.font = '700 13.5px "Fredoka", "Noto Sans SC", sans-serif';
-      const nw = Math.max(76, ctx.measureText(nameStr).width + 20);
-      ctx.fillStyle = 'rgba(255, 253, 246, 0.95)';
-      ctx.strokeStyle = meta.color;
-      ctx.lineWidth = 2.4;
+      const nw = Math.max(80, ctx.measureText(nameStr).width + 22);
+      ctx.fillStyle = isWinner ? '#FFE066' : 'rgba(255, 253, 246, 0.95)';
+      ctx.strokeStyle = isWinner ? '#1F1D24' : meta.color;
+      ctx.lineWidth = isWinner ? 2.8 : 2.4;
       ctx.beginPath();
       ctx.roundRect(slot.x - nw / 2, slot.y + 56, nw, 24, 12);
       ctx.fill();
